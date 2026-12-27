@@ -1,0 +1,73 @@
+@model HospitalBooking.Web.ViewModels.Booking.PatientProfileVM
+@using HospitalBooking.Web.Models.Enums
+@{
+    ViewData["Title"] = "Hồ sơ của tôi";
+}
+
+<h3>Hồ sơ người bệnh</h3>
+<hr />
+<form asp-action="Profile" method="post" class="col-md-6">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+    <div class="mb-3">
+        <label asp-for="FullName" class="form-label">Họ và tên <span class="text-danger">*</span></label>
+        <input asp-for="FullName" class="form-control" />
+        <span asp-validation-for="FullName" class="text-danger"></span>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="DateOfBirth" class="form-label">Ngày sinh <span class="text-danger">*</span></label>
+            <input asp-for="DateOfBirth" class="form-control" type="date" />
+            <span asp-validation-for="DateOfBirth" class="text-danger"></span>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="Gender" class="form-label">Giới tính <span class="text-danger">*</span></label>
+            <select asp-for="Gender" class="form-select">
+                <option value="@Gender.M">Nam</option>
+                <option value="@Gender.F">Nữ</option>
+                <option value="@Gender.O">Khác</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="Phone" class="form-label">Số điện thoại <span class="text-danger">*</span></label>
+            <input asp-for="Phone" class="form-control" />
+            <span asp-validation-for="Phone" class="text-danger"></span>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" />
+            <span asp-validation-for="Email" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="NationalId" class="form-label"></label>
+        @if (!string.IsNullOrEmpty(Model.MaskedNationalId))
+        {
+            <div class="small text-muted mb-1">Hiện tại: <code>@Model.MaskedNationalId</code> (đã mã hóa)</div>
+        }
+        <input asp-for="NationalId" class="form-control" placeholder="9 hoặc 12 chữ số" />
+        <span asp-validation-for="NationalId" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="InsuranceNo" class="form-label"></label>
+        <input asp-for="InsuranceNo" class="form-control" />
+        <span asp-validation-for="InsuranceNo" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Mã hồ sơ bệnh án (HIS)</label>
+        <div>@(Model.HisPatientCode ?? "Chưa liên kết. Vui lòng báo quầy tiếp nhận nếu bạn đã có hồ sơ bệnh án tại bệnh viện.")</div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Lưu hồ sơ</button>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

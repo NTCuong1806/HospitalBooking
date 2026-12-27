@@ -1,0 +1,62 @@
+@model DoctorFormVM
+@{
+    ViewData["Title"] = "Thêm bác sĩ";
+}
+
+<h3>Thêm bác sĩ</h3>
+<hr />
+<form asp-action="Create" method="post" class="col-md-6">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+    <div class="mb-3">
+        <label asp-for="SpecialtyId" class="form-label">Chuyên khoa <span class="text-danger">*</span></label>
+        <select asp-for="SpecialtyId" asp-items="Model.Specialties" class="form-select">
+            <option value="">-- Chọn chuyên khoa --</option>
+        </select>
+        <span asp-validation-for="SpecialtyId" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="FullName" class="form-label">Họ và tên <span class="text-danger">*</span></label>
+        <input asp-for="FullName" class="form-control" />
+        <span asp-validation-for="FullName" class="text-danger"></span>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="Title" class="form-label"></label>
+            <input asp-for="Title" class="form-control" placeholder="BS, ThS.BS, TS.BS..." />
+            <span asp-validation-for="Title" class="text-danger"></span>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="HisDoctorCode" class="form-label"></label>
+            <input asp-for="HisDoctorCode" class="form-control" placeholder="VD: BS026" />
+            <span asp-validation-for="HisDoctorCode" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="Phone" class="form-label"></label>
+            <input asp-for="Phone" class="form-control" />
+            <span asp-validation-for="Phone" class="text-danger"></span>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" />
+            <span asp-validation-for="Email" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="mb-3 form-check">
+        <input asp-for="IsActive" class="form-check-input" />
+        <label asp-for="IsActive" class="form-check-label"></label>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Lưu</button>
+    <a asp-action="Index" class="btn btn-secondary">Quay lại</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

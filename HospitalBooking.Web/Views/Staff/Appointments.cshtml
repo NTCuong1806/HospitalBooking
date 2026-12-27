@@ -1,0 +1,22 @@
+@model HospitalBooking.Web.ViewModels.Staff.StaffAppointmentIndexVM
+<h2>Lịch hẹn</h2><form method="get" class="row g-2"><div class="col-md-3"><input name="search" value="@Model.Search" placeholder="Mã, tên, điện thoại" class="form-control"/></div><div class="col-md-2"><select name="specialtyId" asp-items="Model.Specialties" class="form-select"><option value="">Chuyên khoa</option></select></div><div class="col-md-2"><select name="doctorId" asp-items="Model.Doctors" class="form-select"><option value="">Bác sĩ</option></select></div><div class="col-md-2"><select asp-for="Status" asp-items="Html.GetEnumSelectList<HospitalBooking.Web.Models.Enums.AppointmentStatus>()" class="form-select"><option value="">Trạng thái</option></select></div><div class="col-md-2"><select asp-for="Channel" asp-items="Html.GetEnumSelectList<HospitalBooking.Web.Models.Enums.Channel>()" class="form-select"><option value="">Kênh</option></select></div><div class="col-md-2"><input asp-for="FromDate" type="date" class="form-control"/></div><div class="col-md-2"><input asp-for="ToDate" type="date" class="form-control"/></div><div class="col-auto"><button class="btn btn-primary">Lọc</button></div></form><table class="table"><tr><th>Mã</th><th>Người bệnh</th><th>Bác sĩ</th><th>Giờ khám</th><th>Trạng thái</th><th>Kênh</th></tr>@foreach(var a in Model.Paged.Items){<tr><td><a asp-action="AppointmentDetails" asp-route-code="@a.Code">@a.Code</a></td><td>@a.PatientName<br/>@a.PatientPhone</td><td>@a.DoctorName<br/>@a.SpecialtyName</td><td>@a.StartVn.ToString("dd/MM/yyyy HH:mm")</td><td>@a.Status@if(a.DoctorAbsenceFlagged){<br/><span class="badge bg-warning text-dark">Bác sĩ nghỉ hoặc hủy ca, cần liên hệ</span>}</td><td>@a.Channel</td></tr>}</table><p>Trang @Model.Paged.Page / @Math.Max(1, Model.Paged.TotalPages) — @Model.Paged.TotalCount kết quả</p>
+@{
+    var filter = new Dictionary<string, string?>
+    {
+        ["search"] = Model.Search,
+        ["specialtyId"] = Model.SpecialtyId?.ToString(),
+        ["doctorId"] = Model.DoctorId?.ToString(),
+        ["status"] = Model.Status?.ToString(),
+        ["channel"] = Model.Channel?.ToString(),
+        ["fromDate"] = Model.FromDate?.ToString("yyyy-MM-dd"),
+        ["toDate"] = Model.ToDate?.ToString("yyyy-MM-dd")
+    };
+}
+@if (Model.Paged.Page > 1)
+{
+    <a asp-action="Appointments" asp-all-route-data="filter" asp-route-page="@(Model.Paged.Page - 1)" class="btn btn-outline-primary btn-sm">Trước</a>
+}
+@if (Model.Paged.Page < Model.Paged.TotalPages)
+{
+    <a asp-action="Appointments" asp-all-route-data="filter" asp-route-page="@(Model.Paged.Page + 1)" class="btn btn-outline-primary btn-sm">Sau</a>
+}

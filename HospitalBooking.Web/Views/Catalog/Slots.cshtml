@@ -1,0 +1,90 @@
+@model HospitalBooking.Web.ViewModels.Catalog.PublicSlotsVM
+@using HospitalBooking.Web.Models.Enums
+@{
+    ViewData["Title"] = "Chọn ngày và khung giờ";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="mb-1">@Model.DoctorName</h3>
+        <div class="text-muted">
+            Khoa: <strong>@Model.SpecialtyName</strong>
+            @if (!string.IsNullOrEmpty(Model.RoomDisplay))
+            {
+                <span> | Phòng: <strong>@Model.RoomDisplay</strong></span>
+            }
+            | Phí khám: <strong class="text-success">@Model.ConsultationFee.ToString("N0") ₫</strong>
+        </div>
+    </div>
+    <a asp-action="Doctors" asp-route-specialtyId="@Model.SpecialtyId" class="btn btn-outline-secondary btn-sm">&larr; Danh sách bác sĩ</a>
+</div>
+
+<div class="mb-4">
+    <div class="fw-semibold mb-2">Chọn ngày khám (14 ngày tới):</div>
+    <div class="d-flex flex-wrap gap-2">
+        @foreach (var day in Model.Days)
+        {
+            if (day.HasSchedule)
+            {
+                <a asp-action="Slots" asp-route-doctorId="@Model.DoctorId" asp-route-date="@day.Date.ToString("yyyy-MM-dd")"
+                   class="btn btn-sm @(day.IsSelected ? "btn-primary" : "btn-outline-primary")">
+                    @day.Date.ToString("dd/MM")
+                </a>
+            }
+            else
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary disabled" disabled title="Không có lịch làm việc">
+                    @day.Date.ToString("dd/MM")
+                </button>
+            }
+        }
+    </div>
+</div>
+
+<h5 class="mb-3">Khung giờ ngày @Model.SelectedDate.ToString("dd/MM/yyyy") (Giờ Việt Nam)</h5>
+
+@if (Model.Slots.Count == 0)
+{
+    <div class="alert alert-info">Bác sĩ không có khung giờ khám trong ngày này. Vui lòng chọn ngày khác.</div>
+}
+else
+{
+    <div class="row row-cols-2 row-cols-sm-3 row-cols-md-5 g-2 mb-4">
+        @foreach (var slot in Model.Slots)
+        {
+            <div class="col">
+                @if (slot.IsSelectable)
+                {
+                    <form asp-controller="Booking" asp-action="Hold" method="post">
+                        <input type="hidden" name="slotId" value="@slot.Id" />
+                        <button type="submit" class="btn btn-outline-success w-100 py-2">
+                            <div class="fw-bold">@slot.StartVn.ToString("HH:mm")</div>
+                            <div class="small">Trống</div>
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    var btnStyle = slot.Status switch
+                    {
+                        SlotStatus.HELD => "btn-outline-warning text-dark",
+                        SlotStatus.BOOKED => "btn-outline-secondary",
+                        _ => "btn-light text-muted border"
+                    };
+                    <button type="button" class="btn @btnStyle w-100 py-2" disabled>
+                        <div class="fw-bold">@slot.StartVn.ToString("HH:mm")</div>
+                        <div class="small">@slot.StatusNote</div>
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="small text-muted border-top pt-2">
+        <strong>Chú thích:</strong>
+        <span class="badge bg-success ms-2">Trống - chọn được</span>
+        <span class="badge bg-secondary ms-2">Đã có người đặt</span>
+        <span class="badge bg-warning text-dark ms-2">Đang được giữ</span>
+        <span class="badge bg-light text-dark border ms-2">Tạm ngưng / Quầy</span>
+    </div>
+}

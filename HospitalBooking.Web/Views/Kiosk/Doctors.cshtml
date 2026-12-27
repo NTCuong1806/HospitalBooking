@@ -1,0 +1,2 @@
+@model IReadOnlyList<HospitalBooking.Web.Models.Entities.Doctor>
+@{ Layout = "_KioskLayout"; }<h1>Chọn bác sĩ</h1><div class="d-grid gap-3">@foreach(var d in Model){<a class="btn btn-outline-primary" asp-controller="Catalog" asp-action="Slots" asp-route-doctorId="@d.Id">@d.Title @d.FullName</a>}<a class="btn btn-secondary" asp-action="Index">Quay lại</a></div>

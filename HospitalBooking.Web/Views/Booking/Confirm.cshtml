@@ -1,0 +1,97 @@
+@model HospitalBooking.Web.ViewModels.Booking.BookingHoldVM
+@{
+    ViewData["Title"] = "Xác nhận và giữ chỗ";
+    var remainingSeconds = Math.Max(0, (int)(Model.HoldExpiresAtUtc - Model.ServerNowUtc).TotalSeconds);
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">Xác nhận đặt lịch khám</h4>
+                <span class="badge bg-warning text-dark fs-6">
+                    Còn lại giữ chỗ: <span id="countdown">--:--</span>
+                </span>
+            </div>
+            <div class="card-body">
+                <div id="expired-alert" class="alert alert-danger d-none">
+                    Thời gian giữ chỗ đã hết. Vui lòng chọn lại khung giờ khác.
+                </div>
+
+                <dl class="row mb-3">
+                    <dt class="col-sm-4">Mã giữ chỗ</dt>
+                    <dd class="col-sm-8 fw-bold">@Model.Code</dd>
+
+                    <dt class="col-sm-4">Bác sĩ</dt>
+                    <dd class="col-sm-8">@Model.DoctorName (@Model.SpecialtyName)</dd>
+
+                    <dt class="col-sm-4">Phòng khám</dt>
+                    <dd class="col-sm-8">@Model.RoomCode</dd>
+
+                    <dt class="col-sm-4">Thời gian khám</dt>
+                    <dd class="col-sm-8 fw-semibold text-primary">@Model.StartVn.ToString("dd/MM/yyyy HH:mm") (UTC+7)</dd>
+
+                    <dt class="col-sm-4">Phí khám</dt>
+                    <dd class="col-sm-8 fw-bold text-success">@Model.ConsultationFee.ToString("N0") ₫</dd>
+
+                    <dt class="col-sm-4">Người bệnh</dt>
+                    <dd class="col-sm-8">@Model.PatientName — @Model.PatientPhone</dd>
+                </dl>
+
+                <form asp-action="ProceedToPayment" method="post">
+                    <input type="hidden" asp-for="Code" />
+                    <div class="mb-3">
+                        <label asp-for="Reason" class="form-label"></label>
+                        <textarea asp-for="Reason" class="form-control" rows="2" placeholder="Nhập triệu chứng hoặc lý do khám (không bắt buộc)..."></textarea>
+                        <span asp-validation-for="Reason" class="text-danger"></span>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <button type="submit" form="release-form" class="btn btn-outline-danger">Hủy giữ chỗ</button>
+                        <div>
+                            <a id="reselect-btn" asp-controller="Catalog" asp-action="Slots" asp-route-doctorId="@Model.DoctorId"
+                               class="btn btn-secondary d-none">Chọn lại khung giờ</a>
+                            <button id="pay-btn" type="submit" class="btn btn-success btn-lg">Thanh toán (@Model.ConsultationFee.ToString("N0") ₫)</button>
+                        </div>
+                    </div>
+                </form>
+
+                <form id="release-form" asp-action="Release" asp-route-code="@Model.Code" method="post" class="d-none"></form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            let remaining = @remainingSeconds;
+            const el = document.getElementById('countdown');
+            const payBtn = document.getElementById('pay-btn');
+            const alertEl = document.getElementById('expired-alert');
+            const reselectBtn = document.getElementById('reselect-btn');
+
+            function render() {
+                const m = Math.floor(remaining / 60);
+                const s = remaining % 60;
+                el.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+                if (remaining <= 0) {
+                    payBtn.disabled = true;
+                    alertEl.classList.remove('d-none');
+                    reselectBtn.classList.remove('d-none');
+                }
+            }
+
+            render();
+            const timer = setInterval(function () {
+                if (remaining <= 0) {
+                    clearInterval(timer);
+                    return;
+                }
+                remaining--;
+                render();
+            }, 1000);
+        })();
+    </script>
+}

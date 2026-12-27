@@ -1,0 +1,61 @@
+@model HospitalBooking.Web.ViewModels.Payment.MockGatewayVM
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cổng thanh toán giả lập (Demo)</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body class="bg-dark text-light d-flex align-items-center min-vh-100">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-5">
+                <div class="card text-dark shadow-lg border-warning border-3">
+                    <div class="card-header bg-warning text-dark fw-bold text-center">
+                        CỔNG THANH TOÁN GIẢ LẬP (CHỈ DÙNG CHO DEMO)
+                    </div>
+                    <div class="card-body">
+                        <dl class="row mb-3">
+                            <dt class="col-sm-4">Cổng:</dt>
+                            <dd class="col-sm-8">@Model.GatewayName</dd>
+                            <dt class="col-sm-4">Mã đơn:</dt>
+                            <dd class="col-sm-8"><code>@Model.OrderCode</code></dd>
+                            <dt class="col-sm-4">Đơn vị:</dt>
+                            <dd class="col-sm-8">Bệnh viện Đa khoa Thái Nguyên</dd>
+                            <dt class="col-sm-4">Số tiền:</dt>
+                            <dd class="col-sm-8 fw-bold text-danger fs-5">@Model.Amount.ToString("N0") ₫</dd>
+                        </dl>
+                        <hr />
+                        <form asp-action="SimulateAction" method="post" class="d-grid gap-2">
+                            <input type="hidden" name="orderCode" value="@Model.OrderCode" />
+                            <input type="hidden" name="amount" value="@Model.Amount" />
+                            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                            <button type="submit" name="actionType" value="SUCCESS" class="btn btn-success btn-lg">
+                                Thanh toán thành công
+                            </button>
+                            <button type="submit" name="actionType" value="FAIL" class="btn btn-danger">
+                                Thanh toán thất bại
+                            </button>
+                            <button type="submit" name="actionType" value="TIMEOUT" class="btn btn-outline-secondary">
+                                Để quá hạn (không phản hồi)
+                            </button>
+                        </form>
+                    </div>
+                    <div class="card-footer small text-muted text-center">
+                        Chế độ lỗi hiện tại: <strong>@Model.FailureMode</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@if (Context.Request.Cookies["HospitalBooking.Kiosk"] == "1")
+{
+    <form id="kiosk-reset" asp-controller="Kiosk" asp-action="Reset" method="post" class="d-none"></form>
+    <partial name="_KioskIdle" />
+}
+</body>
+</html>

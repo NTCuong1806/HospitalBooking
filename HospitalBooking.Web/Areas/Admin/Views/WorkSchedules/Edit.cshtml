@@ -1,0 +1,55 @@
+@model WorkScheduleFormVM
+@{
+    ViewData["Title"] = "Sửa ca làm việc";
+}
+
+<h3>Cập nhật ca làm việc</h3>
+<hr />
+<div class="alert alert-info col-md-6">Khi lưu, khung giờ không còn khớp với ca sẽ được bỏ và khung mới được tạo thay. Ca đã có lịch hẹn của người bệnh thì không sửa được, hãy hủy ca.</div>
+<form asp-action="Edit" method="post" class="col-md-6">
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+    <div class="mb-3">
+        <label asp-for="DoctorId" class="form-label">Bác sĩ <span class="text-danger">*</span></label>
+        <select asp-for="DoctorId" asp-items="Model.Doctors" class="form-select"></select>
+        <span asp-validation-for="DoctorId" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="RoomId" class="form-label">Phòng khám <span class="text-danger">*</span></label>
+        <select asp-for="RoomId" asp-items="Model.Rooms" class="form-select"></select>
+        <span asp-validation-for="RoomId" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="WorkDate" class="form-label">Ngày làm việc <span class="text-danger">*</span></label>
+        <input asp-for="WorkDate" class="form-control" type="date" />
+        <span asp-validation-for="WorkDate" class="text-danger"></span>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4 mb-3">
+            <label asp-for="StartTime" class="form-label">Giờ bắt đầu <span class="text-danger">*</span></label>
+            <input asp-for="StartTime" class="form-control" type="time" />
+            <span asp-validation-for="StartTime" class="text-danger"></span>
+        </div>
+        <div class="col-md-4 mb-3">
+            <label asp-for="EndTime" class="form-label">Giờ kết thúc <span class="text-danger">*</span></label>
+            <input asp-for="EndTime" class="form-control" type="time" />
+            <span asp-validation-for="EndTime" class="text-danger"></span>
+        </div>
+        <div class="col-md-4 mb-3">
+            <label asp-for="SlotMinutes" class="form-label">Phút / khung <span class="text-danger">*</span></label>
+            <input asp-for="SlotMinutes" class="form-control" type="number" min="10" max="60" />
+            <span asp-validation-for="SlotMinutes" class="text-danger"></span>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Cập nhật</button>
+    <a asp-action="Index" class="btn btn-secondary">Quay lại</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

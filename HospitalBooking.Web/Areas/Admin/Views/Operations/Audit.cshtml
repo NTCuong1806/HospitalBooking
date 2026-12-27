@@ -1,0 +1,2 @@
+@model HospitalBooking.Web.Models.Common.PagedResult<HospitalBooking.Web.Models.Entities.AuditLog>
+<h2>Nhật ký thao tác</h2><table class="table"><tr><th>UTC</th><th>Người dùng</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr>@foreach(var x in Model.Items){<tr><td>@x.At</td><td>@x.UserId</td><td>@x.Action</td><td>@x.EntityType @x.EntityId</td><td>@x.Detail</td></tr>}</table><a asp-route-page="@(Math.Max(1,Model.Page-1))">Trước</a> <a asp-route-page="@(Model.Page+1)">Sau</a>

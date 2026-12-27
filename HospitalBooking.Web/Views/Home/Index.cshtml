@@ -1,0 +1,51 @@
+﻿@model HospitalBooking.Web.ViewModels.Catalog.HomeIndexVM
+@{
+    ViewData["Title"] = "Trang chủ";
+}
+
+<div class="p-4 p-md-5 mb-4 rounded bg-light border">
+    <div class="row align-items-center">
+        <div class="col-lg-8">
+            <h1 class="display-6 fw-bold text-primary">Hệ thống Đặt lịch Khám bệnh Trực tuyến</h1>
+            <p class="lead text-muted mb-4">
+                Bệnh viện Đa khoa Thái Nguyên — Chủ động tra cứu chuyên khoa, bác sĩ, khung giờ còn trống và đặt lịch nhanh chóng, không cần xếp hàng chờ đợi.
+            </p>
+            <form asp-controller="Catalog" asp-action="Doctors" method="get" class="row g-2 mb-3">
+                <div class="col-md-7">
+                    <input type="text" name="search" class="form-control form-control-lg" placeholder="Tìm bác sĩ hoặc chuyên khoa..." />
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary btn-lg">Tìm kiếm</button>
+                </div>
+            </form>
+            <a asp-controller="Catalog" asp-action="Specialties" class="btn btn-success btn-lg me-2">Đặt lịch khám ngay</a>
+            <a asp-controller="Catalog" asp-action="Doctors" class="btn btn-outline-primary btn-lg">Tra cứu bác sĩ</a>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Chuyên khoa nổi bật</h3>
+    <a asp-controller="Catalog" asp-action="Specialties" class="text-decoration-none">Xem tất cả chuyên khoa &rarr;</a>
+</div>
+
+<div class="row row-cols-1 row-cols-md-3 g-3">
+    @foreach (var sp in Model.FeaturedSpecialties)
+    {
+        <div class="col">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title text-primary">@sp.Name</h5>
+                    <p class="card-text text-muted small">@sp.Description</p>
+                </div>
+                <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="fw-bold text-success">@sp.ConsultationFee.ToString("N0") ₫</span>
+                        <span class="text-muted small ms-2">(@sp.ActiveDoctorCount bác sĩ)</span>
+                    </div>
+                    <a asp-controller="Catalog" asp-action="Doctors" asp-route-specialtyId="@sp.Id" class="btn btn-sm btn-outline-primary">Chọn</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>

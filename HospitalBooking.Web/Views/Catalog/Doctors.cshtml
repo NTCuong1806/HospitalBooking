@@ -1,0 +1,56 @@
+@model HospitalBooking.Web.ViewModels.Catalog.PublicDoctorsVM
+@{
+    ViewData["Title"] = "Danh sách bác sĩ";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Danh sách bác sĩ</h3>
+    <a asp-action="Specialties" class="btn btn-outline-secondary btn-sm">&larr; Chọn lại chuyên khoa</a>
+</div>
+
+<form method="get" class="row g-2 mb-4">
+    <div class="col-md-4">
+        <select name="specialtyId" asp-items="Model.Specialties" class="form-select">
+            <option value="">-- Tất cả chuyên khoa --</option>
+        </select>
+    </div>
+    <div class="col-md-4">
+        <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Tìm theo tên bác sĩ..." />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Lọc</button>
+        <a asp-action="Doctors" class="btn btn-outline-secondary">Xóa lọc</a>
+    </div>
+</form>
+
+@if (Model.Doctors.Count == 0)
+{
+    <div class="alert alert-info">Chưa có bác sĩ phù hợp.</div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 g-3">
+        @foreach (var doc in Model.Doctors)
+        {
+            <div class="col">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="card-title mb-1 text-primary">@doc.DisplayName</h5>
+                            <div class="text-muted small mb-1">Chuyên khoa: <strong>@doc.SpecialtyName</strong></div>
+                            <div class="text-muted small">Phí khám: <strong class="text-success">@doc.ConsultationFee.ToString("N0") ₫</strong></div>
+                        </div>
+                        <div class="text-end">
+                            <div class="mb-2">
+                                <span class="badge @(doc.AvailableSlots7Days > 0 ? "bg-success" : "bg-secondary")">
+                                    @doc.AvailableSlots7Days khung trống (7 ngày tới)
+                                </span>
+                            </div>
+                            <a asp-action="Slots" asp-route-doctorId="@doc.Id" class="btn btn-primary btn-sm">Xem lịch</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

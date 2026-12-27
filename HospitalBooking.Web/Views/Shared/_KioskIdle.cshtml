@@ -1,0 +1,29 @@
+@using Microsoft.Extensions.Options
+@using HospitalBooking.Web.Infrastructure.Options
+@inject IOptions<BookingOptions> Booking
+@{
+    var idleSeconds = Booking.Value.KioskIdleSeconds;
+    var warnSeconds = Math.Min(15, idleSeconds);
+}
+<div id="kiosk-warning" class="alert alert-warning text-center fixed-bottom m-0 rounded-0" style="display:none;font-size:20pt">
+    Phiên sắp kết thúc sau <strong id="kiosk-countdown"></strong> giây. Chạm vào màn hình để tiếp tục.
+</div>
+<script>
+(function () {
+    const idleMs = @(idleSeconds * 1000), warnMs = @(warnSeconds * 1000);
+    let idleTimer, warnTimer, tick;
+    const box = document.getElementById('kiosk-warning'), counter = document.getElementById('kiosk-countdown');
+    function reset() {
+        clearTimeout(idleTimer); clearTimeout(warnTimer); clearInterval(tick);
+        box.style.display = 'none';
+        warnTimer = setTimeout(function () {
+            let left = @warnSeconds;
+            counter.textContent = left; box.style.display = 'block';
+            tick = setInterval(function () { left--; counter.textContent = Math.max(left, 0); }, 1000);
+        }, idleMs - warnMs);
+        idleTimer = setTimeout(function () { document.getElementById('kiosk-reset').submit(); }, idleMs);
+    }
+    ['pointerdown', 'keydown', 'touchstart'].forEach(function (e) { document.addEventListener(e, reset, { passive: true }); });
+    reset();
+})();
+</script>

@@ -1,0 +1,56 @@
+@model HospitalBooking.Web.ViewModels.Account.LoginViewModel
+@{
+    ViewData["Title"] = "Đăng nhập";
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">Đăng nhập hệ thống</h4>
+            </div>
+            <div class="card-body">
+                <form asp-action="Login" method="post">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label">Email <span class="text-danger">*</span></label>
+                        <input asp-for="Email" class="form-control" autocomplete="username" />
+                        <span asp-validation-for="Email" class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label">Mật khẩu <span class="text-danger">*</span></label>
+                        <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                        <span asp-validation-for="Password" class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3 form-check">
+                        <input asp-for="RememberMe" class="form-check-input" />
+                        <label asp-for="RememberMe" class="form-check-label"></label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Đăng nhập</button>
+                </form>
+
+                <hr />
+                <div class="text-center">
+                    <span>Chưa có tài khoản?</span>
+                    <a asp-action="Register">Đăng ký ngay</a>
+                </div>
+                <div class="mt-3 small text-muted bg-light p-2 rounded">
+                    <strong>Tài khoản mẫu:</strong><br />
+                    Admin: <code>admin@demo.local</code> / <code>Demo@12345</code><br />
+                    Lễ tân: <code>letan@demo.local</code> / <code>Demo@12345</code><br />
+                    Bác sĩ: <code>bacsi1@demo.local</code> / <code>Demo@12345</code><br />
+                    Người bệnh: <code>benhnhan1@demo.local</code> / <code>Demo@12345</code>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,29 @@
+@model (HospitalBooking.Web.Models.Interfaces.DashboardSummaryDto Summary, IReadOnlyList<HospitalBooking.Web.Models.Interfaces.DailyCountDto> ByDay, IReadOnlyList<HospitalBooking.Web.Models.Interfaces.SpecialtyCountDto> BySpecialty, IReadOnlyList<HospitalBooking.Web.Models.Interfaces.StatusCountDto> ByStatus, IReadOnlyList<HospitalBooking.Web.Models.Interfaces.DoctorFillRateDto> FillRates)
+<h2>Thống kê</h2><form method="get"><input type="date" name="from" value="@(((DateOnly)ViewBag.From).ToString("yyyy-MM-dd"))"/><input type="date" name="to" value="@(((DateOnly)ViewBag.To).ToString("yyyy-MM-dd"))"/><button class="btn btn-primary">Xem</button></form><p>Lịch: @Model.Summary.TotalAppointments | Đã xác nhận: @Model.Summary.ConfirmedAppointments | Doanh thu ròng: @Model.Summary.NetRevenue.ToString("N0") ₫ | Hoàn tiền chờ/lỗi: @Model.Summary.PendingOrFailedRefunds</p><div class="row mb-3">
+<div class="col-md-6"><canvas id="chartByDay" height="140"></canvas></div>
+<div class="col-md-3"><canvas id="chartByStatus" height="140"></canvas></div>
+<div class="col-md-3"><canvas id="chartBySpecialty" height="140"></canvas></div>
+</div>
+<div class="row"><div class="col-md-6"><h3>Theo ngày</h3><table class="table">@foreach(var x in Model.ByDay){<tr><td>@x.Date</td><td>@x.Count</td></tr>}</table></div><div class="col-md-6"><h3>Theo chuyên khoa</h3><table class="table">@foreach(var x in Model.BySpecialty){<tr><td>@x.SpecialtyName</td><td>@x.Count</td></tr>}</table></div><div class="col-md-6"><h3>Theo trạng thái</h3><table class="table">@foreach(var x in Model.ByStatus){<tr><td>@x.Status</td><td>@x.Count</td></tr>}</table></div><div class="col-md-6"><h3>Công suất bác sĩ</h3><table class="table"><tr><th>Bác sĩ</th><th>Đã đặt / tổng</th></tr>@foreach(var x in Model.FillRates){<tr><td>@x.DoctorName (@x.SpecialtyName)</td><td>@x.BookedSlots / @x.TotalSlots</td></tr>}</table></div></div>
+
+@section Scripts {
+<script src="~/lib/chartjs/chart.umd.min.js"></script>
+<script>
+(function () {
+    if (typeof Chart === 'undefined') return;
+    const byDay = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ByDay.Select(x => new { label = x.Date.ToString("dd/MM"), value = x.Count })));
+    const byStatus = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ByStatus.Select(x => new { label = x.Status, value = x.Count })));
+    const bySpec = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.BySpecialty.Select(x => new { label = x.SpecialtyName, value = x.Count })));
+    const palette = ['#0d6efd', '#198754', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14', '#6c757d', '#0dcaf0', '#d63384'];
+    new Chart(document.getElementById('chartByDay'), { type: 'bar',
+        data: { labels: byDay.map(x => x.label), datasets: [{ label: 'Số lịch hẹn theo ngày', data: byDay.map(x => x.value), backgroundColor: '#0d6efd' }] },
+        options: { plugins: { legend: { display: true } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+    new Chart(document.getElementById('chartByStatus'), { type: 'doughnut',
+        data: { labels: byStatus.map(x => x.label), datasets: [{ data: byStatus.map(x => x.value), backgroundColor: palette }] },
+        options: { plugins: { title: { display: true, text: 'Tỷ lệ trạng thái' } } } });
+    new Chart(document.getElementById('chartBySpecialty'), { type: 'pie',
+        data: { labels: bySpec.map(x => x.label), datasets: [{ data: bySpec.map(x => x.value), backgroundColor: palette }] },
+        options: { plugins: { title: { display: true, text: 'Theo chuyên khoa' }, legend: { display: false } } } });
+})();
+</script>
+}

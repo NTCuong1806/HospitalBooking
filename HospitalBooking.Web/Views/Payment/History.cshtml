@@ -1,0 +1,77 @@
+@model HospitalBooking.Web.ViewModels.Payment.PaymentHistoryVM
+@using HospitalBooking.Web.Models.Enums
+@{
+    ViewData["Title"] = "Thanh toán và hoàn tiền";
+}
+
+<h3>Lịch sử thanh toán</h3>
+<table class="table table-bordered table-hover mb-4">
+    <thead class="table-light">
+        <tr>
+            <th>Mã đơn</th>
+            <th>Mã lịch hẹn</th>
+            <th class="text-end">Số tiền</th>
+            <th class="text-center">Trạng thái</th>
+            <th>Thời gian</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (Model.Payments.Count == 0)
+        {
+            <tr><td colspan="5" class="text-center text-muted">Chưa có giao dịch thanh toán.</td></tr>
+        }
+        else
+        {
+            foreach (var p in Model.Payments)
+            {
+                <tr>
+                    <td><code>@p.OrderCode</code></td>
+                    <td><a asp-controller="Appointment" asp-action="Details" asp-route-code="@p.AppointmentCode">@p.AppointmentCode</a></td>
+                    <td class="text-end fw-semibold">@p.Amount.ToString("N0") ₫</td>
+                    <td class="text-center">@p.Status</td>
+                    <td>@p.CreatedVn.ToString("dd/MM/yyyy HH:mm")</td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+<h3>Lịch sử hoàn tiền</h3>
+<table class="table table-bordered table-hover">
+    <thead class="table-light">
+        <tr>
+            <th>Mã lịch hẹn</th>
+            <th class="text-end">Số tiền hoàn</th>
+            <th class="text-center">Tỷ lệ</th>
+            <th>Lý do</th>
+            <th class="text-center">Trạng thái</th>
+            <th>Thời gian</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (Model.Refunds.Count == 0)
+        {
+            <tr><td colspan="6" class="text-center text-muted">Chưa có yêu cầu hoàn tiền.</td></tr>
+        }
+        else
+        {
+            foreach (var r in Model.Refunds)
+            {
+                var stText = r.Status switch
+                {
+                    RefundStatus.PENDING => "Đang xử lý",
+                    RefundStatus.SUCCESS => "Đã hoàn",
+                    _ => "Cần liên hệ quầy"
+                };
+                <tr>
+                    <td><a asp-controller="Appointment" asp-action="Details" asp-route-code="@r.AppointmentCode">@r.AppointmentCode</a></td>
+                    <td class="text-end fw-semibold">@r.Amount.ToString("N0") ₫</td>
+                    <td class="text-center">@r.Percent%</td>
+                    <td>@r.Reason</td>
+                    <td class="text-center">@stText</td>
+                    <td>@r.CreatedVn.ToString("dd/MM/yyyy HH:mm")</td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>

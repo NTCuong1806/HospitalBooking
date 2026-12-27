@@ -1,0 +1,114 @@
+@model WorkScheduleIndexVM
+@{
+    ViewData["Title"] = "Quản lý Lịch làm việc";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Quản lý Lịch làm việc &amp; Sinh khung giờ</h3>
+    <a asp-action="Create" class="btn btn-primary">+ Thêm ca làm việc</a>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <select name="doctorId" asp-items="Model.Doctors" class="form-select">
+            <option value="">-- Tất cả bác sĩ --</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="roomId" asp-items="Model.Rooms" class="form-select">
+            <option value="">-- Tất cả phòng --</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <input type="date" name="fromDate" value="@Model.FromDate?.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-md-2">
+        <input type="date" name="toDate" value="@Model.ToDate?.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-primary">Lọc</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Xóa lọc</a>
+    </div>
+</form>
+
+<div class="card mb-3 bg-light">
+    <div class="card-body py-2">
+        <form asp-action="GenerateSlotsRange" method="post" class="row g-2 align-items-center">
+            <div class="col-auto fw-semibold">Sinh khung giờ hàng loạt:</div>
+            <div class="col-auto">
+                <input type="date" name="fromDate" value="@DateTime.Now.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-auto">đến</div>
+            <div class="col-auto">
+                <input type="date" name="toDate" value="@DateTime.Now.AddDays(14).ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-sm btn-success">Sinh khung giờ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<table class="table table-bordered table-hover align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>Ngày</th>
+            <th>Giờ làm</th>
+            <th>Bác sĩ</th>
+            <th>Chuyên khoa</th>
+            <th>Phòng</th>
+            <th class="text-center">Khung giờ</th>
+            <th class="text-center">Trạng thái</th>
+            <th class="text-end" style="width: 260px;">Thao tác</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (Model.Paged.Items.Count == 0)
+        {
+            <tr><td colspan="8" class="text-center text-muted">Không có dữ liệu.</td></tr>
+        }
+        else
+        {
+            foreach (var item in Model.Paged.Items)
+            {
+                <tr>
+                    <td>@item.WorkDate.ToString("dd/MM/yyyy")</td>
+                    <td>@item.StartTime.ToString("HH:mm") – @item.EndTime.ToString("HH:mm") (@item.SlotMinutes')</td>
+                    <td class="fw-semibold">@item.DoctorName</td>
+                    <td>@item.SpecialtyName</td>
+                    <td>@item.RoomCode</td>
+                    <td class="text-center">@item.SlotCount</td>
+                    <td class="text-center">
+                        <span class="badge @(item.Status == WorkScheduleStatus.ACTIVE ? "bg-success" : "bg-secondary")">
+                            @(item.Status == WorkScheduleStatus.ACTIVE ? "Hoạt động" : "Đã hủy")
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <a asp-action="Slots" asp-route-id="@item.Id" class="btn btn-sm btn-outline-info">Khung giờ</a>
+                        @if (item.Status == WorkScheduleStatus.ACTIVE)
+                        {
+                            <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
+                            <a asp-action="Cancel" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">Hủy ca</a>
+                        }
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+@if (Model.Paged.TotalPages > 1)
+{
+    <nav>
+        <ul class="pagination">
+            @for (int p = 1; p <= Model.Paged.TotalPages; p++)
+            {
+                <li class="page-item @(p == Model.Paged.Page ? "active" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-doctorId="@Model.DoctorId" asp-route-roomId="@Model.RoomId"
+                       asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")" asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")"
+                       asp-route-page="@p">@p</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

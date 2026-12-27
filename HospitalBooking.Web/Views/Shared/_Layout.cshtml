@@ -1,0 +1,97 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Đặt lịch khám bệnh trực tuyến</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/HospitalBooking.Web.styles.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom box-shadow mb-3">
+            <div class="container">
+                <a class="navbar-brand fw-bold text-primary" asp-area="" asp-controller="Home" asp-action="Index">Đặt lịch khám</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse d-lg-inline-flex justify-content-between">
+                    <ul class="navbar-nav flex-grow-1">
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Catalog" asp-action="Specialties">Đặt lịch</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Catalog" asp-action="Doctors">Tra cứu bác sĩ</a>
+                        </li>
+                        @if (User.IsInRole("Patient")) { <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Appointment" asp-action="Index">Lịch của tôi</a></li><li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Patient" asp-action="Profile">Hồ sơ</a></li><li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Payment" asp-action="History">Thanh toán</a></li> }
+                        @if (User.IsInRole("Receptionist") || User.IsInRole("Admin")) { <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Staff" asp-action="Patients">Người bệnh</a></li><li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Staff" asp-action="Appointments">Lịch hẹn</a></li><li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Refund" asp-action="Index">Hoàn tiền</a></li> }
+                        @if (User.IsInRole("Doctor")) { <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Doctor" asp-action="Schedule">Lịch khám</a></li> }
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-area="Admin" asp-controller="Users" asp-action="Index">Tài khoản</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Thống kê</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="Admin" asp-controller="Operations" asp-action="Outbox">Outbox</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="Admin" asp-controller="Operations" asp-action="Audit">Nhật ký</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="Admin" asp-controller="Operations" asp-action="Simulation">Giả lập</a></li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="Admin" asp-controller="Specialties" asp-action="Index">Chuyên khoa</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="Admin" asp-controller="Rooms" asp-action="Index">Phòng khám</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="Admin" asp-controller="Doctors" asp-action="Index">Bác sĩ</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="Admin" asp-controller="WorkSchedules" asp-action="Index">Lịch làm việc</a>
+                            </li>
+                        }
+                    </ul>
+                    <partial name="_LoginPartial" />
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="container">
+        @if (TempData["Success"] is string okMsg)
+        {
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                @okMsg
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+        @if (TempData["Error"] is string errMsg)
+        {
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                @errMsg
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+        @if (TempData["Warning"] is string warnMsg)
+        {
+            <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                @warnMsg
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+        <main role="main" class="pb-3">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted mt-4">
+        <div class="container py-2">
+            &copy; 2026 - Bệnh viện Đa khoa Thái Nguyên - Hệ thống đặt lịch khám bệnh trực tuyến
+        </div>
+    </footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

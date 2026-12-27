@@ -1,0 +1,118 @@
+@model HospitalBooking.Web.ViewModels.Booking.AppointmentDetailsVM
+@using HospitalBooking.Web.Models.Enums
+@{
+    ViewData["Title"] = $"Chi tiết lịch hẹn {Model.Code}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Chi tiết lịch hẹn: <code>@Model.Code</code></h3>
+    <a asp-action="Index" class="btn btn-secondary">Quay lại danh sách</a>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Trạng thái</dt>
+            <dd class="col-sm-9 fw-bold">@Model.Status (Kênh: @Model.Channel)</dd>
+
+            <dt class="col-sm-3">Bác sĩ / Chuyên khoa</dt>
+            <dd class="col-sm-9">@Model.DoctorName — @Model.SpecialtyName</dd>
+
+            <dt class="col-sm-3">Phòng khám</dt>
+            <dd class="col-sm-9">@Model.RoomCode</dd>
+
+            <dt class="col-sm-3">Thời gian khám</dt>
+            <dd class="col-sm-9 text-primary fw-semibold">@Model.StartVn.ToString("dd/MM/yyyy HH:mm") – @Model.EndVn.ToString("HH:mm")</dd>
+
+            <dt class="col-sm-3">Phí khám</dt>
+            <dd class="col-sm-9 text-success fw-bold">@Model.Fee.ToString("N0") ₫</dd>
+
+            <dt class="col-sm-3">Người bệnh</dt>
+            <dd class="col-sm-9">@Model.PatientName — @Model.PatientPhone</dd>
+
+            <dt class="col-sm-3">Lý do khám</dt>
+            <dd class="col-sm-9">@(Model.Reason ?? "—")</dd>
+
+            <dt class="col-sm-3">Số lần đã đổi lịch</dt>
+            <dd class="col-sm-9">@Model.RescheduleCount / @Model.MaxReschedules</dd>
+
+            @if (!string.IsNullOrEmpty(Model.CancelReason))
+            {
+                <dt class="col-sm-3">Lý do hủy</dt>
+                <dd class="col-sm-9 text-danger">@Model.CancelReason</dd>
+            }
+        </dl>
+    </div>
+    <div class="card-footer bg-white d-flex gap-2 flex-wrap">
+        @if (Model.CanPay)
+        {
+            <a asp-controller="Booking" asp-action="Confirm" asp-route-code="@Model.Code" class="btn btn-success">Tiếp tục thanh toán</a>
+        }
+        @if (Model.CanReschedule)
+        {
+            <a asp-action="Reschedule" asp-route-code="@Model.Code" class="btn btn-outline-primary">Đổi lịch</a>
+        }
+        else if (!string.IsNullOrEmpty(Model.RescheduleBlockReason) && Model.Status == AppointmentStatus.CONFIRMED)
+        {
+            <button class="btn btn-outline-secondary" disabled title="@Model.RescheduleBlockReason">Đổi lịch (@Model.RescheduleBlockReason)</button>
+        }
+
+        @if (Model.CanCancel)
+        {
+            <a asp-action="Cancel" asp-route-code="@Model.Code" class="btn btn-outline-danger">Hủy lịch</a>
+        }
+        else if (!string.IsNullOrEmpty(Model.CancelBlockReason) && Model.Status == AppointmentStatus.CONFIRMED)
+        {
+            <button class="btn btn-outline-secondary" disabled title="@Model.CancelBlockReason">Hủy lịch (@Model.CancelBlockReason)</button>
+        }
+    </div>
+</div>
+
+@if (Model.Payments.Count > 0)
+{
+    <h5>Lịch sử thanh toán</h5>
+    <table class="table table-sm table-bordered mb-4">
+        <thead class="table-light">
+            <tr><th>Mã đơn</th><th>Số tiền</th><th>Trạng thái</th><th>Thời gian</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var p in Model.Payments)
+            {
+                <tr>
+                    <td><code>@p.OrderCode</code></td>
+                    <td>@p.Amount.ToString("N0") ₫</td>
+                    <td>@p.Status</td>
+                    <td>@p.CreatedVn.ToString("dd/MM/yyyy HH:mm")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (Model.Refunds.Count > 0)
+{
+    <h5>Yêu cầu hoàn tiền</h5>
+    <table class="table table-sm table-bordered">
+        <thead class="table-light">
+            <tr><th>Số tiền</th><th>Tỷ lệ</th><th>Lý do</th><th>Trạng thái</th><th>Thời gian</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var r in Model.Refunds)
+            {
+                var statusText = r.Status switch
+                {
+                    RefundStatus.PENDING => "Đang xử lý",
+                    RefundStatus.SUCCESS => "Đã hoàn",
+                    _ => "Cần liên hệ quầy"
+                };
+                <tr>
+                    <td class="fw-bold">@r.Amount.ToString("N0") ₫</td>
+                    <td>@r.Percent%</td>
+                    <td>@r.Reason</td>
+                    <td>@statusText</td>
+                    <td>@r.CreatedVn.ToString("dd/MM/yyyy HH:mm")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

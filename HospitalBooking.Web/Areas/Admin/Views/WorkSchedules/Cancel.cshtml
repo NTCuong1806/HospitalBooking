@@ -1,0 +1,41 @@
+@model CancelWorkScheduleVM
+@{
+    ViewData["Title"] = "Hủy ca làm việc";
+}
+
+<h3>Hủy ca làm việc</h3>
+<hr />
+<p>
+    Bác sĩ <strong>@Model.DoctorName</strong>, phòng <strong>@Model.RoomCode</strong>, ngày
+    <strong>@Model.WorkDate.ToString("dd/MM/yyyy")</strong>, ca
+    <strong>@Model.StartTime.ToString("HH:mm") – @Model.EndTime.ToString("HH:mm")</strong>
+</p>
+
+<form asp-action="Cancel" method="post" class="col-md-6">
+    <input type="hidden" asp-for="Id" />
+    @if (Model.AffectedAppointments > 0)
+    {
+        <div class="alert alert-warning">
+            Ca này có <strong>@Model.AffectedAppointments</strong> lịch hẹn sắp tới của người bệnh.
+        </div>
+        <div class="form-check mb-3">
+            <input asp-for="AutoCancelAndRefund" class="form-check-input" />
+            <label asp-for="AutoCancelAndRefund" class="form-check-label">
+                Tự hủy các lịch hẹn này, hoàn 100% và gửi SMS cho người bệnh.
+                Bỏ chọn nếu muốn nhân viên tiếp nhận liên hệ để đổi lịch.
+            </label>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info">Ca này không có lịch hẹn sắp tới. Mọi khung giờ của ca sẽ bị khóa.</div>
+    }
+
+    <div class="mb-3">
+        <label asp-for="Reason" class="form-label"></label>
+        <input asp-for="Reason" class="form-control" maxlength="300" />
+    </div>
+
+    <button type="submit" class="btn btn-danger">Xác nhận hủy ca</button>
+    <a asp-action="Index" class="btn btn-secondary">Quay lại</a>
+</form>

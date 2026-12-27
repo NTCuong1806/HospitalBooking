@@ -1,0 +1,107 @@
+@model HospitalBooking.Web.ViewModels.Payment.RefundIndexVM
+@using HospitalBooking.Web.Models.Enums
+@{
+    ViewData["Title"] = "Quản lý Hoàn tiền";
+}
+
+<h3>Danh sách yêu cầu hoàn tiền</h3>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">-- Tất cả trạng thái --</option>
+            @foreach (RefundStatus st in Enum.GetValues(typeof(RefundStatus)))
+            {
+                <option value="@st" selected="@(Model.Status == st)">@st</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="reason" class="form-select">
+            <option value="">-- Tất cả lý do --</option>
+            @foreach (RefundReason r in Enum.GetValues(typeof(RefundReason)))
+            {
+                <option value="@r" selected="@(Model.Reason == r)">@r</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <input type="date" name="fromDate" value="@Model.FromDate?.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-md-2">
+        <input type="date" name="toDate" value="@Model.ToDate?.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Lọc</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Xóa lọc</a>
+    </div>
+</form>
+
+<table class="table table-bordered table-hover align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>Lịch hẹn</th>
+            <th>Người bệnh</th>
+            <th class="text-end">Số tiền</th>
+            <th>Lý do</th>
+            <th class="text-center">Trạng thái</th>
+            <th>Lỗi / Ghi chú</th>
+            <th class="text-end" style="width: 240px;">Thao tác</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (Model.Paged.Items.Count == 0)
+        {
+            <tr><td colspan="7" class="text-center text-muted">Không có dữ liệu.</td></tr>
+        }
+        else
+        {
+            foreach (var item in Model.Paged.Items)
+            {
+                var badge = item.Status switch
+                {
+                    RefundStatus.SUCCESS => "bg-success",
+                    RefundStatus.PENDING => "bg-warning text-dark",
+                    _ => "bg-danger"
+                };
+                <tr>
+                    <td><code>@item.AppointmentCode</code></td>
+                    <td>@item.PatientName <div class="small text-muted">@item.PatientPhone</div></td>
+                    <td class="text-end fw-semibold">@item.Amount.ToString("N0") ₫ (@item.Percent%)</td>
+                    <td>@item.Reason</td>
+                    <td class="text-center"><span class="badge @badge">@item.Status</span></td>
+                    <td class="small text-danger">@item.LastError</td>
+                    <td class="text-end">
+                        @if (item.Status == RefundStatus.FAILED)
+                        {
+                            <form asp-action="Retry" asp-route-id="@item.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Thử lại</button>
+                            </form>
+                            <form asp-action="MarkManual" asp-route-id="@item.Id" method="post" class="d-inline"
+                                  onsubmit="var note = prompt('Nhập ghi chú xác nhận đã hoàn tiền thủ công:'); if(!note) return false; this.querySelector('[name=note]').value = note; return true;">
+                                <input type="hidden" name="note" value="" />
+                                <button type="submit" class="btn btn-sm btn-outline-success">Hoàn thủ công</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+@if (Model.Paged.TotalPages > 1)
+{
+    <nav>
+        <ul class="pagination">
+            @for (int p = 1; p <= Model.Paged.TotalPages; p++)
+            {
+                <li class="page-item @(p == Model.Paged.Page ? "active" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-status="@Model.Status" asp-route-reason="@Model.Reason"
+                       asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")"
+                       asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")" asp-route-page="@p">@p</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

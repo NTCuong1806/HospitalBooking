@@ -1,0 +1,66 @@
+@model HospitalBooking.Web.ViewModels.Booking.RescheduleAppointmentVM
+@{
+    ViewData["Title"] = $"Đổi lịch hẹn {Model.Code}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Đổi lịch hẹn <code>@Model.Code</code></h3>
+    <a asp-action="Details" asp-route-code="@Model.Code" class="btn btn-secondary">Quay lại</a>
+</div>
+
+<div class="alert alert-info">
+    <strong>Lịch hiện tại:</strong> @Model.CurrentDoctorName (@Model.SpecialtyName) — @Model.CurrentStartVn.ToString("dd/MM/yyyy HH:mm")
+    <br />
+    <span>Đã đổi: <strong>@Model.RescheduleCount / @Model.MaxReschedules lần</strong> | <strong>Đổi lịch không mất phí</strong> (chỉ áp dụng cùng chuyên khoa).</span>
+</div>
+
+@if (!Model.Eligible)
+{
+    <div class="alert alert-danger">
+        @Model.IneligibleReason
+        <div class="mt-2">
+            <a asp-action="Cancel" asp-route-code="@Model.Code" class="btn btn-sm btn-outline-danger">Chuyển sang Hủy lịch</a>
+        </div>
+    </div>
+}
+else
+{
+    <form method="get" class="row g-2 mb-3">
+        <input type="hidden" name="code" value="@Model.Code" />
+        <div class="col-md-3">
+            <input type="date" name="date" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <select name="doctorId" asp-items="Model.Doctors" class="form-select">
+                <option value="">-- Tất cả bác sĩ cùng chuyên khoa --</option>
+            </select>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-primary">Tìm khung giờ</button>
+        </div>
+    </form>
+
+    @if (Model.AvailableSlots.Count == 0)
+    {
+        <div class="alert alert-warning">Không có khung giờ trống phù hợp trong ngày @Model.SelectedDate.ToString("dd/MM/yyyy").</div>
+    }
+    else
+    {
+        <div class="row row-cols-1 row-cols-md-3 g-2">
+            @foreach (var s in Model.AvailableSlots)
+            {
+                <div class="col">
+                    <form asp-action="Reschedule" method="post"
+                          onsubmit="return confirm('Đổi sang @s.StartVn.ToString("dd/MM/yyyy HH:mm") với @s.DoctorName?');">
+                        <input type="hidden" name="code" value="@Model.Code" />
+                        <input type="hidden" name="newSlotId" value="@s.SlotId" />
+                        <button type="submit" class="btn btn-outline-success w-100 text-start p-3">
+                            <div class="fw-bold">@s.StartVn.ToString("HH:mm dd/MM/yyyy")</div>
+                            <div class="small">@s.DoctorName — Phòng @s.RoomCode</div>
+                        </button>
+                    </form>
+                </div>
+            }
+        </div>
+    }
+}

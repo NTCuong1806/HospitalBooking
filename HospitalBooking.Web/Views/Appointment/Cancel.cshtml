@@ -1,0 +1,41 @@
+@model HospitalBooking.Web.ViewModels.Booking.CancelAppointmentVM
+@{
+    ViewData["Title"] = $"Hủy lịch hẹn {Model.Code}";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card shadow-sm">
+            <div class="card-header bg-danger text-white">
+                <h4 class="mb-0">Xác nhận hủy lịch hẹn @Model.Code</h4>
+            </div>
+            <div class="card-body">
+                <p><strong>Bác sĩ:</strong> @Model.DoctorName (@Model.SpecialtyName)</p>
+                <p><strong>Thời gian khám:</strong> @Model.StartVn.ToString("dd/MM/yyyy HH:mm")</p>
+
+                <div class="alert @(Model.Allowed ? "alert-warning" : "alert-danger")">
+                    <strong>Chính sách hoàn tiền:</strong> @Model.PolicyMessage
+                </div>
+
+                @if (Model.Allowed)
+                {
+                    <form asp-action="Cancel" method="post"
+                          onsubmit="return confirm('Xác nhận hủy lịch hẹn @Model.Code? (@Model.PolicyMessage)');">
+                        <input type="hidden" asp-for="Code" />
+                        <div class="mb-3">
+                            <label asp-for="CancelReason" class="form-label"></label>
+                            <textarea asp-for="CancelReason" class="form-control" rows="2"></textarea>
+                            <span asp-validation-for="CancelReason" class="text-danger"></span>
+                        </div>
+                        <button type="submit" class="btn btn-danger">Xác nhận hủy</button>
+                        <a asp-action="Details" asp-route-code="@Model.Code" class="btn btn-secondary">Quay lại</a>
+                    </form>
+                }
+                else
+                {
+                    <a asp-action="Details" asp-route-code="@Model.Code" class="btn btn-secondary">Quay lại</a>
+                }
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,71 @@
+@model HospitalBooking.Web.ViewModels.Payment.PaymentResultVM
+@using HospitalBooking.Web.Models.Enums
+@{
+    ViewData["Title"] = "Kết quả thanh toán";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        @if (Model.PaymentStatus == PaymentStatus.SUCCESS && Model.AppointmentStatus == AppointmentStatus.CONFIRMED)
+        {
+            <div class="card border-success shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0">Đặt lịch và thanh toán thành công!</h4>
+                </div>
+                <div class="card-body">
+                    <p>Mã lịch hẹn: <strong class="fs-5 text-primary">@Model.AppointmentCode</strong></p>
+                    <p>Bác sĩ: <strong>@Model.DoctorName</strong> (@Model.SpecialtyName)</p>
+                    <p>Thời gian khám: <strong>@Model.StartVn.ToString("dd/MM/yyyy HH:mm")</strong></p>
+                    <p>Số tiền đã thanh toán: <strong class="text-success">@Model.Amount.ToString("N0") ₫</strong> (Mã đơn: <code>@Model.OrderCode</code>)</p>
+                    <div class="alert alert-info mb-3">
+                        Thông báo xác nhận sẽ được gửi qua SMS và đồng bộ sang hệ thống HIS.
+                    </div>
+                    <a asp-controller="Appointment" asp-action="Details" asp-route-code="@Model.AppointmentCode" class="btn btn-primary">Xem chi tiết lịch hẹn</a>
+                    <a asp-controller="Appointment" asp-action="Index" class="btn btn-outline-secondary">Lịch hẹn của tôi</a>
+                </div>
+            </div>
+        }
+        else if (Model.PaymentStatus == PaymentStatus.REFUND_REQUIRED)
+        {
+            <div class="card border-warning shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h4 class="mb-0">Thanh toán đến muộn — Đã tạo yêu cầu hoàn tiền</h4>
+                </div>
+                <div class="card-body">
+                    <p>Khung giờ của lịch hẹn <code>@Model.AppointmentCode</code> đã hết hạn giữ chỗ và có người khác đặt trước khi cổng thanh toán phản hồi.</p>
+                    <p>Hệ thống đã tự động tạo yêu cầu hoàn tiền <strong>100% (@Model.Amount.ToString("N0") ₫)</strong>.</p>
+                    <a asp-controller="Catalog" asp-action="Specialties" class="btn btn-primary">Chọn lại khung giờ khác</a>
+                    <a asp-action="History" class="btn btn-outline-secondary">Xem lịch sử hoàn tiền</a>
+                </div>
+            </div>
+        }
+        else if (Model.PaymentStatus == PaymentStatus.PENDING)
+        {
+            <div class="card border-info shadow-sm">
+                <div class="card-header bg-info text-dark">
+                    <h4 class="mb-0">Đang chờ kết quả từ cổng thanh toán...</h4>
+                </div>
+                <div class="card-body">
+                    <p>Mã đơn: <code>@Model.OrderCode</code> — Lịch hẹn: <code>@Model.AppointmentCode</code></p>
+                    <p class="text-muted">Trang sẽ tự động kiểm tra lại sau vài giây. Bạn cũng có thể kiểm tra trong chi tiết lịch hẹn.</p>
+                    <a asp-controller="Appointment" asp-action="Details" asp-route-code="@Model.AppointmentCode" class="btn btn-primary">Xem chi tiết lịch hẹn</a>
+                </div>
+            </div>
+            <script>
+                setTimeout(function () { window.location.reload(); }, 3000);
+            </script>
+        }
+        else
+        {
+            <div class="card border-danger shadow-sm">
+                <div class="card-header bg-danger text-white">
+                    <h4 class="mb-0">Thanh toán không thành công</h4>
+                </div>
+                <div class="card-body">
+                    <p>Giao dịch <code>@Model.OrderCode</code> thất bại. Khung giờ đã được giải phóng.</p>
+                    <a asp-controller="Catalog" asp-action="Slots" asp-route-doctorId="@Model.DoctorId" class="btn btn-primary">Chọn lại khung giờ</a>
+                </div>
+            </div>
+        }
+    </div>
+</div>

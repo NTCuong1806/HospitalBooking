@@ -1,0 +1,90 @@
+@model HospitalBooking.Web.ViewModels.Booking.AppointmentIndexVM
+@using HospitalBooking.Web.Models.Enums
+@{
+    ViewData["Title"] = "Lịch hẹn của tôi";
+}
+
+<h3>Lịch hẹn của tôi</h3>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">-- Tất cả trạng thái --</option>
+            @foreach (AppointmentStatus st in Enum.GetValues(typeof(AppointmentStatus)))
+            {
+                <option value="@st" selected="@(Model.Status == st)">@st</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <input type="date" name="fromDate" value="@Model.FromDate?.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-md-2">
+        <input type="date" name="toDate" value="@Model.ToDate?.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Lọc</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Xóa lọc</a>
+    </div>
+</form>
+
+<table class="table table-bordered table-hover align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>Mã lịch hẹn</th>
+            <th>Bác sĩ</th>
+            <th>Chuyên khoa</th>
+            <th>Phòng</th>
+            <th>Thời gian khám</th>
+            <th class="text-center">Trạng thái</th>
+            <th class="text-end">Thao tác</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (Model.Paged.Items.Count == 0)
+        {
+            <tr><td colspan="7" class="text-center text-muted">Không có lịch hẹn nào.</td></tr>
+        }
+        else
+        {
+            foreach (var item in Model.Paged.Items)
+            {
+                var badge = item.Status switch
+                {
+                    AppointmentStatus.CONFIRMED => "bg-success",
+                    AppointmentStatus.SLOT_HELD => "bg-warning text-dark",
+                    AppointmentStatus.CANCELLED => "bg-secondary",
+                    AppointmentStatus.EXPIRED => "bg-info text-dark",
+                    _ => "bg-danger"
+                };
+                <tr>
+                    <td class="fw-semibold"><code>@item.Code</code></td>
+                    <td>@item.DoctorName</td>
+                    <td>@item.SpecialtyName</td>
+                    <td>@item.RoomCode</td>
+                    <td>@item.StartVn.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td class="text-center"><span class="badge @badge">@item.Status</span></td>
+                    <td class="text-end">
+                        <a asp-action="Details" asp-route-code="@item.Code" class="btn btn-sm btn-outline-primary">Chi tiết</a>
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+@if (Model.Paged.TotalPages > 1)
+{
+    <nav>
+        <ul class="pagination">
+            @for (int p = 1; p <= Model.Paged.TotalPages; p++)
+            {
+                <li class="page-item @(p == Model.Paged.Page ? "active" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-status="@Model.Status"
+                       asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")"
+                       asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")" asp-route-page="@p">@p</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}
