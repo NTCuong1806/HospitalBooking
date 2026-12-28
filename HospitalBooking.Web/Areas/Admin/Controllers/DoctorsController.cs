@@ -45,6 +45,7 @@ public class DoctorsController : Controller
                     HisDoctorCode = d.HisDoctorCode,
                     Phone = d.Phone,
                     Email = d.Email,
+                    AccountEmail = d.User?.Email,
                     IsActive = d.IsActive
                 }).ToList()
             }
@@ -56,7 +57,7 @@ public class DoctorsController : Controller
     public async Task<IActionResult> Create()
     {
         var vm = new DoctorFormVM();
-        await PopulateSpecialtiesAsync(vm);
+        await PopulateListsAsync(vm);
         return View(vm);
     }
 
@@ -66,16 +67,16 @@ public class DoctorsController : Controller
     {
         if (!ModelState.IsValid)
         {
-            await PopulateSpecialtiesAsync(model);
+            await PopulateListsAsync(model);
             return View(model);
         }
 
         var actorId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var res = await _catalog.CreateDoctorAsync(model.SpecialtyId, model.FullName, model.Title, model.Phone, model.Email, model.HisDoctorCode, model.IsActive, actorId, HttpContext.RequestAborted);
+        var res = await _catalog.CreateDoctorAsync(model.SpecialtyId, model.FullName, model.Title, model.Phone, model.Email, model.HisDoctorCode, model.IsActive, model.UserId, actorId, HttpContext.RequestAborted);
         if (!res.Succeeded)
         {
             ModelState.AddModelError(string.Empty, res.ErrorMessage!);
-            await PopulateSpecialtiesAsync(model);
+            await PopulateListsAsync(model);
             return View(model);
         }
 
@@ -98,9 +99,10 @@ public class DoctorsController : Controller
             Phone = entity.Phone,
             Email = entity.Email,
             HisDoctorCode = entity.HisDoctorCode,
+            UserId = entity.UserId,
             IsActive = entity.IsActive
         };
-        await PopulateSpecialtiesAsync(vm);
+        await PopulateListsAsync(vm);
         return View(vm);
     }
 
@@ -110,16 +112,16 @@ public class DoctorsController : Controller
     {
         if (!ModelState.IsValid)
         {
-            await PopulateSpecialtiesAsync(model);
+            await PopulateListsAsync(model);
             return View(model);
         }
 
         var actorId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var res = await _catalog.UpdateDoctorAsync(model.Id, model.SpecialtyId, model.FullName, model.Title, model.Phone, model.Email, model.HisDoctorCode, model.IsActive, actorId, HttpContext.RequestAborted);
+        var res = await _catalog.UpdateDoctorAsync(model.Id, model.SpecialtyId, model.FullName, model.Title, model.Phone, model.Email, model.HisDoctorCode, model.IsActive, model.UserId, actorId, HttpContext.RequestAborted);
         if (!res.Succeeded)
         {
             ModelState.AddModelError(string.Empty, res.ErrorMessage!);
-            await PopulateSpecialtiesAsync(model);
+            await PopulateListsAsync(model);
             return View(model);
         }
 
@@ -137,9 +139,11 @@ public class DoctorsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task PopulateSpecialtiesAsync(DoctorFormVM vm)
+    private async Task PopulateListsAsync(DoctorFormVM vm)
     {
         var specs = await _catalog.GetActiveSpecialtiesAsync(HttpContext.RequestAborted);
         vm.Specialties = specs.Select(s => new SelectListItem(s.Name, s.Id.ToString(), s.Id == vm.SpecialtyId)).ToList();
+        var accounts = await _catalog.GetLinkableDoctorAccountsAsync(vm.Id > 0 ? vm.Id : null, HttpContext.RequestAborted);
+        vm.Accounts = accounts.Select(u => new SelectListItem($"{u.Email} ({u.FullName})", u.Id, u.Id == vm.UserId)).ToList();
     }
 }

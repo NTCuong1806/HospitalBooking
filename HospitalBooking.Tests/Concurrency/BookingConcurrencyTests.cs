@@ -10,7 +10,7 @@ using Xunit;
 
 namespace HospitalBooking.Tests.Concurrency;
 
-/// <summary>C02, C03, C06, C07: đặt, đổi và hủy đồng thời trên cùng một khung hoặc lịch.</summary>
+/// <summary>C02, C03, C06, C07, C08: đặt, đổi, hủy và callback thanh toán đồng thời trên cùng một khung hoặc lịch.</summary>
 public class BookingConcurrencyTests : DbTestBase
 {
     public BookingConcurrencyTests(DbFixture fixture) : base(fixture) { }
@@ -39,21 +39,24 @@ public class BookingConcurrencyTests : DbTestBase
     [Fact]
     public async Task C02_Tran_100_yeu_cau_dat_lich_day_du_chi_mot_SLOT_HELD_va_khong_loi()
     {
-        var f = await WithDbAsync(db => TestData.CreateAsync(db, Clock, TimeSpan.FromHours(48)));
-        var patientIds = await WithDbAsync(db => TestData.CreatePatientsAsync(db, 100));
-
-        var tasks = patientIds.Select(async (pid, i) =>
+        for (int round = 0; round < 20; round++)
         {
-            await using var scope = Host.Scope();
-            var booking = scope.ServiceProvider.GetRequiredService<BookingService>();
-            return await booking.StartHoldAsync(f.SlotId, "user-c02-" + i, pid, Channel.WEB);
-        });
+            var f = await WithDbAsync(db => TestData.CreateAsync(db, Clock, TimeSpan.FromHours(48)));
+            var patientIds = await WithDbAsync(db => TestData.CreatePatientsAsync(db, 100));
 
-        var results = await Task.WhenAll(tasks); // một ngoại lệ chưa bắt sẽ làm test thất bại (không có lỗi 500)
+            var tasks = patientIds.Select(async (pid, i) =>
+            {
+                await using var scope = Host.Scope();
+                var booking = scope.ServiceProvider.GetRequiredService<BookingService>();
+                return await booking.StartHoldAsync(f.SlotId, "user-c02-" + i, pid, Channel.WEB);
+            });
 
-        Assert.Equal(1, results.Count(r => r.Succeeded));
-        await WithDbAsync(async db =>
-            Assert.Equal(1, await db.Appointments.CountAsync(a => a.TimeSlotId == f.SlotId && a.Status == AppointmentStatus.SLOT_HELD)));
+            var results = await Task.WhenAll(tasks); // một ngoại lệ chưa bắt sẽ làm test thất bại (không có lỗi 500)
+
+            Assert.Equal(1, results.Count(r => r.Succeeded));
+            await WithDbAsync(async db =>
+                Assert.Equal(1, await db.Appointments.CountAsync(a => a.TimeSlotId == f.SlotId && a.Status == AppointmentStatus.SLOT_HELD)));
+        }
     }
 
     [Fact]
@@ -138,5 +141,38 @@ public class BookingConcurrencyTests : DbTestBase
         Assert.Equal(1, results.Count(r => r.Succeeded));
         await WithDbAsync(async db =>
             Assert.Equal(1, await db.Refunds.CountAsync(r => r.AppointmentId == apptId)));
+    }
+
+    /// <summary>Cổng thanh toán gửi lại callback cùng lúc, hoặc callback đến đúng lúc tác vụ đối soát đang chạy: chỉ một lượt được xử lý.</summary>
+    [Fact]
+    public async Task C08_Nhieu_callback_cua_mot_giao_dich_den_cung_luc_chi_mot_luot_duoc_ghi_nhan()
+    {
+        for (int round = 0; round < 10; round++)
+        {
+            var f = await WithDbAsync(db => TestData.CreateAsync(db, Clock, TimeSpan.FromHours(48)));
+            var (apptId, payment) = await WithScopeAsync(async sp =>
+            {
+                var hold = await sp.GetRequiredService<BookingService>().StartHoldAsync(f.SlotId, "user-c08", f.PatientId, Channel.WEB);
+                var created = await sp.GetRequiredService<PaymentService>().CreatePaymentAsync(hold.Data!.Code, "user-c08", "http://x/return");
+                return (hold.Data.Id, created.Data.Payment);
+            });
+
+            var results = await Task.WhenAll(Enumerable.Range(0, 5).Select(i => WithScopeAsync(sp =>
+            {
+                // Lượt cuối đóng vai tác vụ đối soát nên mang mã giao dịch khác
+                var txn = i < 4 ? "TXN-C08-" + payment.OrderCode : "RECON-" + payment.OrderCode;
+                var payload = new PaymentCallbackPayload(payment.OrderCode, txn, payment.Amount, "SUCCESS", Clock.UtcNow);
+                return sp.GetRequiredService<PaymentService>().ProcessVerifiedOutcomeAsync(payload, "{}");
+            })));
+
+            Assert.All(results, r => Assert.Equal(200, r.HttpStatus));
+            await WithDbAsync(async db =>
+            {
+                Assert.Equal(AppointmentStatus.CONFIRMED, (await db.Appointments.AsNoTracking().SingleAsync(a => a.Id == apptId)).Status);
+                Assert.Equal(PaymentStatus.SUCCESS, (await db.Payments.AsNoTracking().SingleAsync(p => p.AppointmentId == apptId)).Status);
+                Assert.Equal(1, await db.OutboxMessages.CountAsync(o => o.AggregateId == apptId && o.Type == OutboxType.HIS_APPOINTMENT));
+                Assert.False(await db.Refunds.AnyAsync(r => r.AppointmentId == apptId));
+            });
+        }
     }
 }

@@ -13,6 +13,7 @@ public class DoctorItemVM
     public string? HisDoctorCode { get; set; }
     public string? Phone { get; set; }
     public string? Email { get; set; }
+    public string? AccountEmail { get; set; }
     public bool IsActive { get; set; }
 }
 
@@ -55,8 +56,12 @@ public class DoctorFormVM
     [Display(Name = "Mã bác sĩ HIS")]
     public string? HisDoctorCode { get; set; }
 
+    [Display(Name = "Tài khoản đăng nhập")]
+    public string? UserId { get; set; }
+
     [Display(Name = "Đang hoạt động")]
     public bool IsActive { get; set; } = true;
 
     public List<SelectListItem> Specialties { get; set; } = new();
+    public List<SelectListItem> Accounts { get; set; } = new();
 }

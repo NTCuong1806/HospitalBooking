@@ -132,11 +132,11 @@ public class PatientProfileVM
 
     [Required(ErrorMessage = "Vui lòng chọn ngày sinh.")]
     [Display(Name = "Ngày sinh")]
-    public DateOnly DateOfBirth { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
 
     [Required(ErrorMessage = "Vui lòng chọn giới tính.")]
     [Display(Name = "Giới tính")]
-    public Gender Gender { get; set; }
+    public Gender? Gender { get; set; }
 
     [Required(ErrorMessage = "Vui lòng nhập số điện thoại.")]
     [RegularExpression(@"^0\d{9}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số, bắt đầu bằng số 0.")]

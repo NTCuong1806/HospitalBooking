@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using HospitalBooking.Tests.Infrastructure;
 using HospitalBooking.Web.Data;
 using HospitalBooking.Web.Models.Entities;
+using HospitalBooking.Web.Models.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -46,7 +48,7 @@ public class AuthorizationHttpTests : IClassFixture<HttpFixture>
     }
 
     [Fact]
-    public async Task H02_Benh_nhan_A_khong_mo_duoc_lich_hen_cua_benh_nhan_B()
+    public async Task H02_Benh_nhan_A_khong_xem_huy_doi_duoc_lich_hen_cua_benh_nhan_B()
     {
         var (foreignCode, _) = await WithUsersAsync(async (um, db) =>
         {
@@ -62,6 +64,16 @@ public class AuthorizationHttpTests : IClassFixture<HttpFixture>
         var response = await client.GetAsync("/Appointment/Details?code=" + Uri.EscapeDataString(foreignCode));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        // Hủy và đổi cũng bị chặn, lịch của người khác không thay đổi
+        Task<AppointmentStatus> StatusAsync() => WithUsersAsync((_, db) => db.Appointments.Where(x => x.Code == foreignCode).Select(x => x.Status).SingleAsync());
+        var before = await StatusAsync();
+        var session = await HttpSession.LoginAsync(_fx, "benhnhan1@demo.local");
+        var cancel = await session.PostAsync("/Patient/Profile", "/Appointment/Cancel", ("Code", foreignCode));
+        var reschedule = await session.PostAsync("/Patient/Profile", "/Appointment/Reschedule", ("code", foreignCode), ("newSlotId", "1"));
+        Assert.Equal(HttpStatusCode.NotFound, cancel.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, reschedule.StatusCode);
+        Assert.Equal(before, await StatusAsync());
     }
 
     [Fact]
@@ -76,6 +88,25 @@ public class AuthorizationHttpTests : IClassFixture<HttpFixture>
                      || (response.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found
                          && (response.Headers.Location?.ToString() ?? "").Contains("AccessDenied"));
         Assert.True(denied, $"Mã trả về {(int)response.StatusCode} thay vì 403 hoặc chuyển tới AccessDenied.");
+
+        // Quản trị viên thì khóa rồi mở khóa được tài khoản, bằng đúng nút trên trang Quản lý tài khoản
+        var admin = await HttpSession.LoginAsync(_fx, "admin@demo.local");
+        await PressLockButtonAsync(admin, "benhnhan4@demo.local");
+        var locked = await LoginAsync(HttpSession.Anonymous(_fx).Client, "benhnhan4@demo.local", Password);
+        Assert.Contains("Tài khoản đã bị vô hiệu hóa", await HttpSession.ReadAsync(locked));
+
+        await PressLockButtonAsync(admin, "benhnhan4@demo.local");
+        await HttpSession.LoginAsync(_fx, "benhnhan4@demo.local");
+    }
+
+    /// <summary>Gửi biểu mẫu Khóa / Mở khóa với đúng giá trị mà trang hiển thị cho tài khoản.</summary>
+    private static async Task PressLockButtonAsync(HttpSession admin, string email)
+    {
+        var html = await admin.GetAsync("/Admin/Users");
+        var form = Regex.Match(html, Regex.Escape(email) + ".*?SetActive.*?name=\"id\" value=\"([^\"]+)\".*?name=\"active\"(?: value=\"([^\"]*)\")?", RegexOptions.Singleline);
+        Assert.True(form.Success, "Không tìm thấy nút khóa của " + email);
+        var response = await admin.PostAsync("/Admin/Users", "/Admin/Users/SetActive", ("id", form.Groups[1].Value), ("active", form.Groups[2].Value));
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
     }
 
     [Fact]

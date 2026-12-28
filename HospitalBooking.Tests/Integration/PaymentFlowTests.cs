@@ -60,6 +60,8 @@ public class PaymentFlowTests : DbTestBase
             Assert.Equal(AppointmentStatus.CONFIRMED, appt.Status);
             Assert.Equal(SlotStatus.BOOKED, slot.Status);
             Assert.True(await db.OutboxMessages.AnyAsync(o => o.AggregateId == apptId && o.Type == OutboxType.HIS_APPOINTMENT));
+            Assert.True(await db.OutboxMessages.AnyAsync(o => o.AggregateId == apptId && o.Type == OutboxType.SMS && o.Payload.Contains("CONFIRMATION")));
+            Assert.True(await db.AuditLogs.AnyAsync(a => a.Action == "PAYMENT_SUCCESS" && a.EntityId == p.OrderCode));
         });
     }
 
@@ -98,16 +100,20 @@ public class PaymentFlowTests : DbTestBase
     }
 
     [Fact]
-    public async Task I02_Callback_that_bai_giu_lich_chua_xac_nhan()
+    public async Task I02_Callback_that_bai_thi_lich_FAILED_va_khung_gio_tro_lai_AVAILABLE()
     {
-        var (_, apptId, code, _) = await HoldAsync(TimeSpan.FromHours(48));
+        var (f, apptId, code, _) = await HoldAsync(TimeSpan.FromHours(48));
         await WithScopeAsync(async sp => await sp.GetRequiredService<PaymentService>().CreatePaymentAsync(code, "u", "http://x/return"));
         var (_, raw, sig, p) = await PrepareCallbackAsync(code, "FAILED");
 
         await CallbackAsync(raw, sig, p);
 
         await WithDbAsync(async db =>
-            Assert.NotEqual(AppointmentStatus.CONFIRMED, (await db.Appointments.AsNoTracking().FirstAsync(a => a.Id == apptId)).Status));
+        {
+            Assert.Equal(AppointmentStatus.FAILED, (await db.Appointments.AsNoTracking().SingleAsync(a => a.Id == apptId)).Status);
+            Assert.Equal(PaymentStatus.FAILED, (await db.Payments.AsNoTracking().SingleAsync(x => x.AppointmentId == apptId)).Status);
+            Assert.Equal(SlotStatus.AVAILABLE, (await db.TimeSlots.AsNoTracking().SingleAsync(s => s.Id == f.SlotId)).Status);
+        });
     }
 
     [Fact]

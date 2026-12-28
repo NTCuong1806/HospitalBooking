@@ -42,6 +42,10 @@ public class PatientRepository : IPatientRepository
     public Task<bool> HisPatientCodeExistsAsync(string hisCode, int? excludeId = null, CancellationToken ct = default)
         => _db.Patients.AnyAsync(p => p.HisPatientCode == hisCode && (!excludeId.HasValue || p.Id != excludeId.Value), ct);
 
+    public async Task<bool> PhoneHasAccountAsync(string phone, CancellationToken ct = default)
+        => await _db.Users.AnyAsync(u => u.PhoneNumber == phone, ct)
+           || await _db.Patients.AnyAsync(p => p.UserId != null && p.Phone == phone, ct);
+
     public Task AddAsync(Patient patient, CancellationToken ct = default)
     {
         _db.Patients.Add(patient);

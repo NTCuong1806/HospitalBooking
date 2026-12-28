@@ -17,6 +17,7 @@ public interface IAppointmentRepository
     Task<PagedResult<Appointment>> GetPagedForStaffAsync(string? search, int? doctorId, int? specialtyId, AppointmentStatus? status, Channel? channel, DateOnly? fromDate, DateOnly? toDate, int page, int pageSize, CancellationToken ct = default);
     Task<IReadOnlyList<Appointment>> GetUpcomingConfirmedForReminderAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default);
     /// <summary>Lịch hẹn còn hiệu lực (SLOT_HELD, CONFIRMED) của một ca làm việc, tính từ thời điểm cho trước.</summary>
+    Task<IReadOnlyList<Appointment>> GetHeldByUserAsync(string userId, Channel channel, CancellationToken ct = default);
     Task<IReadOnlyList<Appointment>> GetActiveByScheduleAsync(int workScheduleId, DateTime fromUtc, CancellationToken ct = default);
     Task<IReadOnlyList<Appointment>> GetConfirmedByDoctorRangeAsync(int doctorId, DateTime fromUtc, DateTime toUtc, CancellationToken ct = default);
 }

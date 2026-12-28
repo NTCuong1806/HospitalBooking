@@ -75,6 +75,8 @@ public class BookingService
 
         if (patient is null)
             return ServiceResult<Appointment>.Fail("Vui lòng hoàn thiện hồ sơ người bệnh trước khi đặt lịch.");
+        if (!patient.IsProfileComplete)
+            return ServiceResult<Appointment>.Fail(PatientService.IncompleteProfileMessage);
 
         if (await _appointments.HasOverlappingActiveAppointmentAsync(patient.Id, slot.StartAt, slot.EndAt, null, ct))
             return ServiceResult<Appointment>.Fail("Bạn đã có một lịch hẹn khác trùng khoảng thời gian này.");
@@ -130,7 +132,25 @@ public class BookingService
         return ServiceResult.Ok();
     }
 
-    public async Task<ServiceResult> ReleaseHoldAsync(string code, string actorUserId, CancellationToken ct = default)
+    /// <summary>
+    /// Kết thúc phiên kiosk (hết 60 giây không thao tác hoặc người dùng bấm kết thúc): nhả mọi khung giờ
+    /// người này đang giữ từ kiosk. Giữ chỗ từ web hoặc tại quầy không bị ảnh hưởng.
+    /// </summary>
+    public async Task<int> ReleaseKioskHoldsAsync(string userId, CancellationToken ct = default)
+    {
+        int released = 0;
+        foreach (var held in await _appointments.GetHeldByUserAsync(userId, Channel.KIOSK, ct))
+        {
+            if ((await ReleaseHoldAsync(held.Code, userId, "Phiên kiosk kết thúc trước khi thanh toán", ct)).Succeeded)
+                released++;
+        }
+        return released;
+    }
+
+    public Task<ServiceResult> ReleaseHoldAsync(string code, string actorUserId, CancellationToken ct = default)
+        => ReleaseHoldAsync(code, actorUserId, "Hủy giữ chỗ trước khi thanh toán", ct);
+
+    private async Task<ServiceResult> ReleaseHoldAsync(string code, string actorUserId, string cancelReason, CancellationToken ct)
     {
         var appt = await _appointments.GetByCodeAsync(code, includeDetails: false, ct);
         if (appt is null)
@@ -142,10 +162,15 @@ public class BookingService
         appt.Status = AppointmentStatus.CANCELLED;
         appt.CancelledAt = _clock.UtcNow;
         appt.CancelSource = CancelSource.PATIENT;
-        appt.CancelReason = "Hủy giữ chỗ trước khi thanh toán";
-        await _slots.ReleaseHeldSlotAsync(appt.TimeSlotId, null, ct);
-        await _audit.LogAsync(actorUserId, "SLOT_RELEASED", nameof(Appointment), appt.Code, null, ct);
-        await _uow.SaveChangesAsync(ct);
+        appt.CancelReason = cancelReason;
+        // Chỉ nhả khung do chính lịch này giữ; giữ chỗ quá hạn có thể đã được người khác giữ lại
+        await _slots.ReleaseHeldSlotAsync(appt.TimeSlotId, appt.CreatedByUserId, ct);
+        await _audit.LogAsync(actorUserId, "SLOT_RELEASED", nameof(Appointment), appt.Code, cancelReason, ct);
+        if (!await _uow.TrySaveChangesAsync(ct))
+        {
+            await tx.RollbackAsync(ct);
+            return ServiceResult.Fail("Lịch hẹn vừa được thay đổi, vui lòng tải lại.");
+        }
         await tx.CommitAsync(ct);
         return ServiceResult.Ok("Đã hủy giữ chỗ.");
     }

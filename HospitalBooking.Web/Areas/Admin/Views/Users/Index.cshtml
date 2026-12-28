@@ -22,7 +22,7 @@
             <td>
                 <form asp-action="SetActive" method="post">
                     <input type="hidden" name="id" value="@u.Id" />
-                    <input type="hidden" name="active" value="@(!u.IsActive)" />
+                    <input type="hidden" name="active" value="@(u.IsActive ? "false" : "true")" />
                     <button class="btn btn-sm btn-outline-primary">@(u.IsActive ? "Khóa" : "Mở khóa")</button>
                 </form>
             </td>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using HospitalBooking.Web.Models.Entities;
 using HospitalBooking.Web.Models.Enums;
@@ -32,6 +33,23 @@ public class NotificationService
     public Task EnqueueRescheduleAsync(Appointment appt, string patientPhone, DateTime newStartAtUtc, string doctorName, CancellationToken ct = default)
         => EnqueueSmsAsync(appt.Id, patientPhone, "RESCHEDULE",
             $"Lich kham {appt.Code} da duoc doi sang {_clock.ToVnTime(newStartAtUtc):dd/MM/yyyy HH:mm}, BS {doctorName}.", ct);
+
+    /// <summary>Bác sĩ nghỉ hoặc ca bị hủy mà lịch chưa tự hủy: báo người bệnh biết trước khi nhân viên gọi điện.</summary>
+    public Task EnqueueDoctorAbsenceAsync(Appointment appt, string patientPhone, DateTime startAtUtc, CancellationToken ct = default)
+        => EnqueueSmsAsync(appt.Id, patientPhone, "DOCTOR_ABSENCE",
+            $"Thong bao: Bac si khong the kham lich {appt.Code} luc {_clock.ToVnTime(startAtUtc):dd/MM/yyyy HH:mm}. Benh vien se goi dien de ho tro doi lich, hoac huy va hoan 100%.", ct);
+
+    /// <summary>Thanh toán đến muộn, khung giờ đã có người khác: lịch không được xác nhận và tiền sẽ được hoàn.</summary>
+    public Task EnqueueLatePaymentAsync(Appointment appt, string patientPhone, decimal amount, CancellationToken ct = default)
+        => EnqueueSmsAsync(appt.Id, patientPhone, "LATE_PAYMENT",
+            $"Lich kham {appt.Code} khong duoc xac nhan vi khung gio khong con trong khi nhan thanh toan. So tien {FormatVnd(amount)} se duoc hoan 100%.", ct);
+
+    public Task EnqueueRefundAsync(Appointment appt, string patientPhone, decimal amount, int percent, CancellationToken ct = default)
+        => EnqueueSmsAsync(appt.Id, patientPhone, "REFUND",
+            $"Benh vien da hoan {FormatVnd(amount)} ({percent}%) tien kham cua lich {appt.Code}.", ct);
+
+    private static string FormatVnd(decimal amount)
+        => amount.ToString("#,##0", CultureInfo.InvariantCulture).Replace(',', '.') + " VND";
 
     public Task EnqueueReminderAsync(Appointment appt, string patientPhone, DateTime startAtUtc, string doctorName, CancellationToken ct = default)
         => EnqueueSmsAsync(appt.Id, patientPhone, "REMINDER",

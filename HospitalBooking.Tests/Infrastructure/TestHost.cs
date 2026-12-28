@@ -69,6 +69,7 @@ public sealed class TestHost : IAsyncDisposable
         sc.AddSingleton<OutboxDispatcher>();
         sc.AddSingleton<HoldExpiryJob>();
         sc.AddSingleton<PaymentReconciliationJob>();
+        sc.AddSingleton<ReminderJob>();
 
         Root = sc.BuildServiceProvider();
     }

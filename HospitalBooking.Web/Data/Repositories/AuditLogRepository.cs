@@ -35,7 +35,11 @@ public class AuditLogRepository : IAuditLog
         var query = _db.AuditLogs.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(userId))
-            query = query.Where(a => a.UserId != null && a.UserId.Contains(userId.Trim()));
+        {
+            var term = userId.Trim();
+            query = query.Where(a => a.UserId != null &&
+                (a.UserId.Contains(term) || _db.Users.Any(u => u.Id == a.UserId && u.Email!.Contains(term))));
+        }
         if (!string.IsNullOrWhiteSpace(action))
             query = query.Where(a => a.Action.Contains(action.Trim()));
         if (!string.IsNullOrWhiteSpace(entityType))

@@ -12,12 +12,22 @@ namespace HospitalBooking.Web.Controllers;
 public class BookingController : Controller
 {
     private readonly BookingService _booking;
+    private readonly PatientService _patients;
     private readonly IClock _clock;
 
-    public BookingController(BookingService booking, IClock clock)
+    public BookingController(BookingService booking, PatientService patients, IClock clock)
     {
         _booking = booking;
+        _patients = patients;
         _clock = clock;
+    }
+
+    // Chưa đăng nhập mà bấm giữ chỗ: đăng nhập xong trình duyệt gọi GET vào đây, đưa người bệnh về lại S06
+    [HttpGet]
+    public IActionResult Hold(string? returnUrl)
+    {
+        TempData["Success"] = "Bạn đã đăng nhập. Vui lòng chọn lại khung giờ để giữ chỗ.";
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction("Specialties", "Catalog");
     }
 
     // S06 -> POST /Booking/Hold
@@ -26,6 +36,13 @@ public class BookingController : Controller
     public async Task<IActionResult> Hold(int slotId)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var patient = await _patients.GetByUserIdAsync(userId, HttpContext.RequestAborted);
+        if (patient is null || !patient.IsProfileComplete)
+        {
+            TempData["Error"] = PatientService.IncompleteProfileMessage;
+            return RedirectToAction("Profile", "Patient");
+        }
+
         var channel = Request.Cookies["HospitalBooking.Kiosk"] == "1" ? Channel.KIOSK : Channel.WEB;
         var res = await _booking.StartHoldAsync(slotId, userId, null, channel, HttpContext.RequestAborted);
         if (!res.Succeeded)

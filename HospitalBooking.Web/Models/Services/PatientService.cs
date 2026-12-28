@@ -7,6 +7,8 @@ namespace HospitalBooking.Web.Models.Services;
 
 public class PatientService
 {
+    public const string IncompleteProfileMessage = "Vui lòng hoàn thiện hồ sơ người bệnh (họ tên, ngày sinh, giới tính, số điện thoại) trước khi đặt lịch.";
+
     private readonly IPatientRepository _patients;
     private readonly IUnitOfWork _uow;
     private readonly IAuditLog _audit;
@@ -27,6 +29,7 @@ public class PatientService
         _protector = protector;
     }
 
+    /// <summary>Tạo hồ sơ khi đăng ký; ngày sinh và giới tính chỉ là giá trị tạm nên hồ sơ còn ở trạng thái chưa hoàn thiện.</summary>
     public async Task CreateInitialProfileAsync(string userId, string fullName, string phone, string email, CancellationToken ct = default)
     {
         var existing = await _patients.GetByUserIdAsync(userId, ct);
@@ -40,10 +43,14 @@ public class PatientService
             Phone = phone.Trim(),
             Email = email.Trim(),
             DateOfBirth = _clock.VnToday.AddYears(-25),
-            Gender = Gender.O
+            Gender = Gender.O,
+            IsProfileComplete = false
         }, ct);
         await _uow.SaveChangesAsync(ct);
     }
+
+    public Task<bool> PhoneHasAccountAsync(string phone, CancellationToken ct = default)
+        => _patients.PhoneHasAccountAsync(phone.Trim(), ct);
 
     public Task<Patient?> GetByUserIdAsync(string userId, CancellationToken ct = default)
         => _patients.GetByUserIdAsync(userId, ct);
@@ -134,6 +141,7 @@ public class PatientService
         patient.DateOfBirth = dob;
         patient.Gender = gender;
         patient.Phone = phone.Trim();
+        patient.IsProfileComplete = true;
         patient.Email = email?.Trim();
         if (!string.IsNullOrWhiteSpace(nationalId))
             patient.NationalIdEncrypted = _protector.Protect(nationalId);

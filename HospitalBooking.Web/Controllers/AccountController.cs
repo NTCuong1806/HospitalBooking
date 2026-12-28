@@ -112,6 +112,12 @@ public class AccountController : Controller
             return View(model);
         }
 
+        if (await _patientService.PhoneHasAccountAsync(model.Phone, HttpContext.RequestAborted))
+        {
+            ModelState.AddModelError(nameof(model.Phone), "Số điện thoại này đã được sử dụng.");
+            return View(model);
+        }
+
         var user = new AppUser
         {
             UserName = email,
@@ -135,12 +141,13 @@ public class AccountController : Controller
         await _patientService.CreateInitialProfileAsync(user.Id, model.FullName, model.Phone, email, HttpContext.RequestAborted);
         await _signInManager.SignInAsync(user, isPersistent: false);
 
-        TempData["Success"] = "Đăng ký tài khoản thành công!";
-        return RedirectToAction("Index", "Home");
+        TempData["Success"] = "Đăng ký tài khoản thành công! Vui lòng hoàn thiện hồ sơ để có thể đặt lịch.";
+        return RedirectToAction("Profile", "Patient");
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [AllowAnonymous] // phiên đã hết hạn thì bấm Đăng xuất vẫn về trang chủ, không bị chuyển tới trang đăng nhập
     public async Task<IActionResult> Logout()
     {
         await _signInManager.SignOutAsync();

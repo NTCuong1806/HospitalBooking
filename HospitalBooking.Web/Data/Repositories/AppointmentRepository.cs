@@ -171,8 +171,15 @@ public class AppointmentRepository : IAppointmentRepository
             .Include(a => a.Patient)
             .Include(a => a.TimeSlot).ThenInclude(s => s!.Doctor)
             .Where(a => a.Status == AppointmentStatus.CONFIRMED &&
+                        a.DoctorAbsenceFlaggedAt == null && // bác sĩ nghỉ: người bệnh đã nhận tin riêng, không nhắc đi khám
                         a.TimeSlot!.StartAt >= fromUtc && a.TimeSlot.StartAt <= toUtc &&
                         !_db.OutboxMessages.Any(o => o.Type == OutboxType.SMS && o.AggregateId == a.Id && o.Payload.Contains("REMINDER")))
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Appointment>> GetHeldByUserAsync(string userId, Channel channel, CancellationToken ct = default)
+        => await _db.Appointments.AsNoTracking()
+            .Where(a => a.CreatedByUserId == userId && a.Channel == channel && a.Status == AppointmentStatus.SLOT_HELD)
+            .OrderBy(a => a.Id)
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<Appointment>> GetActiveByScheduleAsync(int workScheduleId, DateTime fromUtc, CancellationToken ct = default)

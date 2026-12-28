@@ -2,10 +2,12 @@ using System.Diagnostics;
 using HospitalBooking.Web.Models;
 using HospitalBooking.Web.Models.Services;
 using HospitalBooking.Web.ViewModels.Catalog;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalBooking.Web.Controllers;
 
+[AllowAnonymous]
 public class HomeController : Controller
 {
     private readonly CatalogService _catalog;

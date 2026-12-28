@@ -128,15 +128,15 @@ public class CatalogServiceTests : DbTestBase
     {
         var (specId, _, doctorId) = await NewCatalogAsync();
         var his = "HIS" + Tag();
-        var first = await WithCatalogAsync(c => c.CreateDoctorAsync(specId, "BS Một", "BS", "0900000001", "a@t.local", his, true, "admin"));
-        var dup = await WithCatalogAsync(c => c.CreateDoctorAsync(specId, "BS Hai", "BS", null, null, his.ToLowerInvariant(), true, "admin"));
+        var first = await WithCatalogAsync(c => c.CreateDoctorAsync(specId, "BS Một", "BS", "0900000001", "a@t.local", his, true, null, "admin"));
+        var dup = await WithCatalogAsync(c => c.CreateDoctorAsync(specId, "BS Hai", "BS", null, null, his.ToLowerInvariant(), true, null, "admin"));
 
         Assert.True(first.Succeeded, first.ErrorMessage);
         Assert.False(dup.Succeeded);
         Assert.Contains("Mã HIS", dup.ErrorMessage);
 
-        var upd = await WithCatalogAsync(c => c.UpdateDoctorAsync(doctorId, specId, "BS Đã sửa", "ThS.BS", "0900000002", "x@t.local", null, true, "admin"));
-        var missing = await WithCatalogAsync(c => c.UpdateDoctorAsync(-1, specId, "x", null, null, null, null, true, "admin"));
+        var upd = await WithCatalogAsync(c => c.UpdateDoctorAsync(doctorId, specId, "BS Đã sửa", "ThS.BS", "0900000002", "x@t.local", null, true, null, "admin"));
+        var missing = await WithCatalogAsync(c => c.UpdateDoctorAsync(-1, specId, "x", null, null, null, null, true, null, "admin"));
         Assert.True(upd.Succeeded, upd.ErrorMessage);
         Assert.False(missing.Succeeded);
         Assert.Equal("BS Đã sửa", (await WithCatalogAsync(c => c.GetDoctorByIdAsync(doctorId)))!.FullName);
@@ -293,7 +293,7 @@ public class CatalogServiceTests : DbTestBase
         var day = DateOnly.FromDateTime(((IClock)Clock).ToVnTime(f.StartUtc)).AddDays(20);
         var (doc2, room2) = await WithCatalogAsync(async c =>
         {
-            var d = await c.CreateDoctorAsync(f.SpecialtyId, "BS X" + Guid.NewGuid().ToString("N")[..4], "BS", null, null, null, true, "admin");
+            var d = await c.CreateDoctorAsync(f.SpecialtyId, "BS X" + Guid.NewGuid().ToString("N")[..4], "BS", null, null, null, true, null, "admin");
             var r = await c.CreateRoomAsync("RX" + Guid.NewGuid().ToString("N")[..6], "Phòng X", null, true, "admin");
             return (d.Data!.Id, r.Data!.Id);
         });
@@ -323,7 +323,7 @@ public class CatalogServiceTests : DbTestBase
         var f = await WithDbAsync(db => TestData.CreateAsync(db, Clock, TimeSpan.FromHours(48)));
         await WithDbAsync(db => TestData.CreateConfirmedAsync(db, Clock, f)); // bác sĩ có lịch hẹn tương lai
 
-        var doctorBlocked = await WithCatalogAsync(c => c.UpdateDoctorAsync(f.DoctorId, f.SpecialtyId, "BS đổi", "BS", null, null, null, false, "admin"));
+        var doctorBlocked = await WithCatalogAsync(c => c.UpdateDoctorAsync(f.DoctorId, f.SpecialtyId, "BS đổi", "BS", null, null, null, false, null, "admin"));
         var roomBlocked = await WithCatalogAsync(c => c.UpdateRoomAsync(f.RoomId, "RC-" + f.RoomId, "Phòng", null, false, "admin"));
 
         Assert.False(doctorBlocked.Succeeded);
@@ -335,11 +335,11 @@ public class CatalogServiceTests : DbTestBase
     {
         var code = "HX" + Guid.NewGuid().ToString("N")[..6];
         var specId = (await WithDbAsync(db => TestData.CreateAsync(db, Clock, TimeSpan.FromHours(48)))).SpecialtyId;
-        var first = await WithCatalogAsync(c => c.CreateDoctorAsync(specId, "BS A", "BS", null, null, code, true, "admin"));
-        var second = await WithCatalogAsync(c => c.CreateDoctorAsync(specId, "BS B", "BS", null, null, null, true, "admin"));
+        var first = await WithCatalogAsync(c => c.CreateDoctorAsync(specId, "BS A", "BS", null, null, code, true, null, "admin"));
+        var second = await WithCatalogAsync(c => c.CreateDoctorAsync(specId, "BS B", "BS", null, null, null, true, null, "admin"));
 
-        var dup = await WithCatalogAsync(c => c.UpdateDoctorAsync(second.Data!.Id, specId, "BS B", "BS", null, null, code, true, "admin"));
-        var same = await WithCatalogAsync(c => c.UpdateDoctorAsync(first.Data!.Id, specId, "BS A", "BS", null, null, code, true, "admin"));
+        var dup = await WithCatalogAsync(c => c.UpdateDoctorAsync(second.Data!.Id, specId, "BS B", "BS", null, null, code, true, null, "admin"));
+        var same = await WithCatalogAsync(c => c.UpdateDoctorAsync(first.Data!.Id, specId, "BS A", "BS", null, null, code, true, null, "admin"));
 
         Assert.False(dup.Succeeded);
         Assert.True(same.Succeeded, same.ErrorMessage);

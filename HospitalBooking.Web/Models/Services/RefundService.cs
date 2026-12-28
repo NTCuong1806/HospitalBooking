@@ -14,6 +14,7 @@ public class RefundService
     private readonly IUnitOfWork _uow;
     private readonly IClock _clock;
     private readonly IPaymentGateway _gateway;
+    private readonly NotificationService _notifications;
 
     public RefundService(
         IRefundRepository refunds,
@@ -21,7 +22,8 @@ public class RefundService
         IAuditLog audit,
         IUnitOfWork uow,
         IClock clock,
-        IPaymentGateway gateway)
+        IPaymentGateway gateway,
+        NotificationService notifications)
     {
         _refunds = refunds;
         _outbox = outbox;
@@ -29,6 +31,7 @@ public class RefundService
         _uow = uow;
         _clock = clock;
         _gateway = gateway;
+        _notifications = notifications;
     }
 
     public Task<IReadOnlyList<Refund>> GetByPatientIdAsync(int patientId, CancellationToken ct = default)
@@ -63,6 +66,7 @@ public class RefundService
                     : PaymentStatus.PARTIALLY_REFUNDED;
             }
 
+            await NotifyRefundedAsync(refund, ct);
             await _audit.LogAsync(null, "REFUND_SUCCESS", nameof(Refund), refund.Id.ToString(), $"ProviderRefundId={res.ProviderRefundId}", ct);
             await _uow.SaveChangesAsync(ct);
             return ServiceResult.Ok("Hoàn tiền thành công.");
@@ -72,6 +76,9 @@ public class RefundService
         await _uow.SaveChangesAsync(ct);
         return ServiceResult.Fail(res.ErrorMessage ?? "Hoàn tiền thất bại.");
     }
+
+    private Task NotifyRefundedAsync(Refund refund, CancellationToken ct)
+        => _notifications.EnqueueRefundAsync(refund.Appointment!, refund.Appointment!.Patient!.Phone, refund.Amount, refund.Percent, ct);
 
     public async Task MarkRefundFailedPermanentlyAsync(int refundId, string error, CancellationToken ct = default)
     {
@@ -136,6 +143,7 @@ public class RefundService
                 : PaymentStatus.PARTIALLY_REFUNDED;
         }
 
+        await NotifyRefundedAsync(refund, ct);
         await _audit.LogAsync(actorUserId, "REFUND_MANUAL_COMPLETED", nameof(Refund), refund.Id.ToString(), note.Trim(), ct);
         await _uow.SaveChangesAsync(ct);
         return ServiceResult.Ok("Đã đánh dấu hoàn tiền thủ công.");

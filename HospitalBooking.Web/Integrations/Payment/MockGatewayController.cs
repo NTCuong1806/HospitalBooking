@@ -62,18 +62,18 @@ public class MockGatewayController : Controller
         var mode = _simulation.PaymentMode ?? _options.CurrentValue.MockFailureMode;
         var now = _clock.UtcNow;
 
-        if (actionType == "TIMEOUT" || string.Equals(mode, "Timeout", StringComparison.OrdinalIgnoreCase))
-        {
-            // Giả lập khách hàng bấm nhưng cổng không gửi callback về
-            return Redirect(returnUrl);
-        }
-
         string status = (actionType == "FAIL" || string.Equals(mode, "Error", StringComparison.OrdinalIgnoreCase))
             ? "FAILED"
             : "SUCCESS";
 
         var txnId = $"{mock.TxnPrefix}-{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
         mock.RecordSimulatedOutcome(orderCode, status, txnId, amount, status == "SUCCESS" ? now : null);
+
+        if (actionType == "TIMEOUT" || string.Equals(mode, "Timeout", StringComparison.OrdinalIgnoreCase))
+        {
+            // Cổng đã ghi nhận kết quả nhưng callback không về tới; PaymentReconciliationJob sẽ hỏi lại cổng sau 2 phút
+            return Redirect(returnUrl);
+        }
 
         var payload = new PaymentCallbackPayload(orderCode, txnId, amount, status, status == "SUCCESS" ? now : null);
         var rawBody = JsonSerializer.Serialize(payload);

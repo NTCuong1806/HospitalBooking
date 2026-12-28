@@ -2,6 +2,7 @@
 @using HospitalBooking.Web.Models.Enums
 @{
     ViewData["Title"] = "Chọn ngày và khung giờ";
+    var slotsUrl = Url.Action("Slots", "Catalog", new { doctorId = Model.DoctorId, date = Model.SelectedDate.ToString("yyyy-MM-dd") });
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -55,7 +56,7 @@ else
             <div class="col">
                 @if (slot.IsSelectable)
                 {
-                    <form asp-controller="Booking" asp-action="Hold" method="post">
+                    <form asp-controller="Booking" asp-action="Hold" asp-route-returnUrl="@slotsUrl" method="post">
                         <input type="hidden" name="slotId" value="@slot.Id" />
                         <button type="submit" class="btn btn-outline-success w-100 py-2">
                             <div class="fw-bold">@slot.StartVn.ToString("HH:mm")</div>

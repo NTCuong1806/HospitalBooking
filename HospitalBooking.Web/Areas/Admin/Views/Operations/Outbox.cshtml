@@ -1,2 +1,43 @@
 @model HospitalBooking.Web.Models.Common.PagedResult<HospitalBooking.Web.Models.Entities.OutboxMessage>
-<h2>Outbox</h2><table class="table"><tr><th>ID</th><th>Loại</th><th>Trạng thái</th><th>Số lần</th><th>Lỗi</th><th></th></tr>@foreach(var x in Model.Items){<tr><td>@x.Id</td><td>@x.Type</td><td>@x.Status</td><td>@x.Attempts</td><td>@x.LastError</td><td>@if(x.Status == HospitalBooking.Web.Models.Enums.OutboxStatus.FAILED){<form asp-action="Retry" method="post"><input type="hidden" name="id" value="@x.Id"/><button class="btn btn-warning">Gửi lại</button></form>}</td></tr>}</table><a asp-route-page="@(Math.Max(1,Model.Page-1))">Trước</a> <a asp-route-page="@(Model.Page+1)">Sau</a>
+@{
+    ViewData["Title"] = "Outbox";
+    var status = (OutboxStatus?)ViewBag.Status;
+    var type = (OutboxType?)ViewBag.Type;
+    var filter = new Dictionary<string, string?> { ["status"] = status?.ToString(), ["type"] = type?.ToString() };
+}
+<h2>Outbox</h2>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <select name="status" class="form-select" aria-label="Trạng thái">
+            <option value="">-- Tất cả trạng thái --</option>
+            @foreach (var s in Enum.GetValues<OutboxStatus>()) { <option value="@s" selected="@(s == status)">@s</option> }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="type" class="form-select" aria-label="Loại thông điệp">
+            <option value="">-- Tất cả loại --</option>
+            @foreach (var t in Enum.GetValues<OutboxType>()) { <option value="@t" selected="@(t == type)">@t</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-primary">Lọc</button> <a asp-action="Outbox" class="btn btn-outline-secondary">Xóa lọc</a></div>
+</form>
+<table class="table">
+    <tr><th>ID</th><th>Loại</th><th>Trạng thái</th><th>Số lần</th><th>Lỗi</th><th></th></tr>
+    @if (Model.Items.Count == 0)
+    {
+        <tr><td colspan="6" class="text-center text-muted">Không có thông điệp phù hợp.</td></tr>
+    }
+    @foreach (var x in Model.Items)
+    {
+        <tr>
+            <td>@x.Id</td><td>@x.Type</td><td>@x.Status</td><td>@x.Attempts</td><td>@x.LastError</td>
+            <td>
+                @if (x.Status == OutboxStatus.FAILED)
+                {
+                    <form asp-action="Retry" method="post"><input type="hidden" name="id" value="@x.Id" /><button class="btn btn-warning">Gửi lại</button></form>
+                }
+            </td>
+        </tr>
+    }
+</table>
+<partial name="_Pager" model="@((Model.Page, Model.TotalPages, Model.TotalCount, filter))" />

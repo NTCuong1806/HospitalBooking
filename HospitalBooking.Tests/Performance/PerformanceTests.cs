@@ -17,18 +17,12 @@ namespace HospitalBooking.Tests.Performance;
 /// </summary>
 public class PerformanceTests
 {
-    private static readonly string BaseUrl = Environment.GetEnvironmentVariable("PERF_BASE_URL") ?? "http://localhost:5171";
-    private const int DoctorCount = 25;
+    // AssertApp đổi sang địa chỉ https nếu ứng dụng tự chuyển hướng (khi chạy bằng hồ sơ "https" của Visual Studio)
+    private static string BaseUrl = Environment.GetEnvironmentVariable("PERF_BASE_URL") ?? "http://localhost:5171";
+    private const int BookingDoctorCount = 25; // số bác sĩ dùng để tìm khung trống khi đặt lịch
     private readonly ITestOutputHelper _output;
 
     public PerformanceTests(ITestOutputHelper output) => _output = output;
-
-    private static string TomorrowVn()
-    {
-        var d = DateTime.UtcNow.AddHours(7).Date.AddDays(1);
-        if (d.DayOfWeek == DayOfWeek.Sunday) d = d.AddDays(1); // lịch seed bỏ Chủ nhật
-        return d.ToString("yyyy-MM-dd");
-    }
 
     private static HttpClient NewClient(CookieContainer jar) => new(new HttpClientHandler
     {
@@ -55,6 +49,7 @@ public class PerformanceTests
         {
             var r = probe.GetAsync(BaseUrl + "/").GetAwaiter().GetResult();
             Assert.True(r.IsSuccessStatusCode, $"Ứng dụng tại {BaseUrl} trả mã {(int)r.StatusCode}.");
+            BaseUrl = r.RequestMessage!.RequestUri!.GetLeftPart(UriPartial.Authority);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -62,14 +57,39 @@ public class PerformanceTests
         }
     }
 
-    private static NBomber.Contracts.Stats.NodeStats Run(ScenarioProps scenario)
-        => NBomberRunner.RegisterScenarios(scenario)
+    private static NBomber.Contracts.Stats.NodeStats Run(params ScenarioProps[] scenarios)
+        => NBomberRunner.RegisterScenarios(scenarios)
             .WithReportFolder(Path.Combine(AppContext.BaseDirectory, "perf-results"))
             .Run();
 
-    private static (double P95Ms, long Ok, long Fail) Summarize(NBomber.Contracts.Stats.NodeStats stats)
+    /// <summary>Mã của mọi bác sĩ đang hoạt động, để tra cứu trải đều thay vì lặp lại vài bác sĩ.</summary>
+    private static int[] AllDoctorIds()
     {
-        var s = stats.ScenarioStats.Single();
+        using var client = NewClient(new CookieContainer());
+        var ids = Regex.Matches(client.GetStringAsync("/Catalog/Doctors").GetAwaiter().GetResult(), "/Catalog/Slots\\?doctorId=(\\d+)")
+            .Select(m => int.Parse(m.Groups[1].Value)).Distinct().ToArray();
+        Assert.NotEmpty(ids);
+        return ids;
+    }
+
+    /// <summary>Kịch bản tra cứu: mỗi yêu cầu một bác sĩ, lần lượt hết danh sách, ngày xoay vòng trong 7 ngày tới.</summary>
+    private static ScenarioProps LookupScenario(string name, int ratePerSecond)
+    {
+        var client = NewClient(new CookieContainer());
+        var doctors = AllDoctorIds();
+        var today = DateTime.UtcNow.AddHours(7).Date;
+        return Scenario.Create(name, async ctx =>
+        {
+            var n = ctx.InvocationNumber;
+            var r = await client.GetAsync($"/Catalog/Slots?doctorId={doctors[n % doctors.Length]}&date={today.AddDays(1 + n % 7):yyyy-MM-dd}");
+            return r.IsSuccessStatusCode ? Response.Ok() : Response.Fail();
+        })
+        .WithLoadSimulations(Simulation.Inject(rate: ratePerSecond, interval: TimeSpan.FromSeconds(1), during: TimeSpan.FromSeconds(60)));
+    }
+
+    private static (double P95Ms, long Ok, long Fail) Summarize(NBomber.Contracts.Stats.NodeStats stats, string? scenario = null)
+    {
+        var s = scenario is null ? stats.ScenarioStats.Single() : stats.ScenarioStats.Single(x => x.ScenarioName == scenario);
         return (s.Ok.Latency.Percent95, s.AllOkCount, s.AllFailCount);
     }
 
@@ -86,11 +106,23 @@ public class PerformanceTests
                 ["__RequestVerificationToken"] = Token(form),
                 ["FullName"] = "NB Hieu Nang " + i,
                 ["Email"] = $"perf{Guid.NewGuid():N}@perf.local",
-                ["Phone"] = "0912" + (100000 + i).ToString("D6"),
+                ["Phone"] = "0" + Random.Shared.Next(300_000_000, 1_000_000_000), // mỗi tài khoản một số, hệ thống không nhận số trùng
                 ["Password"] = "Demo@12345",
                 ["ConfirmPassword"] = "Demo@12345"
             })).GetAwaiter().GetResult();
             Assert.Equal(HttpStatusCode.Found, resp.StatusCode);
+
+            // Phải hoàn thiện hồ sơ thì mới giữ chỗ được
+            var profile = c.GetStringAsync("/Patient/Profile").GetAwaiter().GetResult();
+            var saved = c.PostAsync("/Patient/Profile", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = Token(profile),
+                ["FullName"] = "NB Hieu Nang " + i,
+                ["Phone"] = Field(profile, "Phone"),
+                ["DateOfBirth"] = "1990-01-01",
+                ["Gender"] = "F"
+            })).GetAwaiter().GetResult();
+            Assert.Equal(HttpStatusCode.Found, saved.StatusCode);
             sessions.Enqueue(c);
         }
         return sessions;
@@ -107,7 +139,7 @@ public class PerformanceTests
         {
             var date = DateTime.UtcNow.AddHours(7).Date.AddDays(day).ToString("yyyy-MM-dd");
             int free = 0;
-            for (int doctorId = 1; doctorId <= DoctorCount && free < neededSlots; doctorId++)
+            for (int doctorId = 1; doctorId <= BookingDoctorCount && free < neededSlots; doctorId++)
                 free += Regex.Matches(client.GetStringAsync($"/Catalog/Slots?doctorId={doctorId}&date={date}").GetAwaiter().GetResult(), "name=\"slotId\"").Count;
             if (free >= neededSlots) return date;
         }
@@ -117,9 +149,9 @@ public class PerformanceTests
     /// <summary>Tìm khung còn trống (xoay vòng bác sĩ theo số lượt) rồi giữ chỗ; trả về địa chỉ trang xác nhận, null nếu không được.</summary>
     private static async Task<string?> HoldFreeSlotAsync(HttpClient c, long invocation, string date)
     {
-        for (int k = 0; k < DoctorCount; k++)
+        for (int k = 0; k < BookingDoctorCount; k++)
         {
-            var doctorId = ((invocation + k) % DoctorCount) + 1;
+            var doctorId = ((invocation + k) % BookingDoctorCount) + 1;
             var page = await c.GetStringAsync($"/Catalog/Slots?doctorId={doctorId}&date={date}");
             var slot = Regex.Match(page, "name=\"slotId\" value=\"(\\d+)\"");
             if (!slot.Success) continue;
@@ -129,7 +161,9 @@ public class PerformanceTests
                 ["__RequestVerificationToken"] = Token(page),
                 ["slotId"] = slot.Groups[1].Value
             }));
-            return hold.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found ? hold.Headers.Location?.ToString() : null;
+            // Giữ chỗ hỏng cũng trả về chuyển hướng (kèm thông báo), nên phải kiểm tra đúng trang xác nhận
+            var next = hold.Headers.Location?.ToString();
+            return next?.Contains("/Booking/Confirm") == true ? next : null;
         }
         return null;
     }
@@ -142,17 +176,7 @@ public class PerformanceTests
     public void P01_Tra_cuu_lich_trong_10_yeu_cau_moi_giay_trong_60_giay()
     {
         AssertApp();
-        var client = NewClient(new CookieContainer());
-        var date = TomorrowVn();
-
-        var scenario = Scenario.Create("P01_tra_cuu_lich_trong", async ctx =>
-        {
-            var r = await client.GetAsync($"/Catalog/Slots?doctorId={(ctx.InvocationNumber % DoctorCount) + 1}&date={date}");
-            return r.IsSuccessStatusCode ? Response.Ok() : Response.Fail();
-        })
-        .WithLoadSimulations(Simulation.Inject(rate: 10, interval: TimeSpan.FromSeconds(1), during: TimeSpan.FromSeconds(60)));
-
-        var (p95, ok, fail) = Summarize(Run(scenario));
+        var (p95, ok, fail) = Summarize(Run(LookupScenario("P01_tra_cuu_lich_trong", ratePerSecond: 10)));
         var errorRate = (double)fail / Math.Max(1, ok + fail);
 
         Assert.True(p95 < 1500, $"P95 = {p95} ms, vượt 1.500 ms.");
@@ -185,23 +209,47 @@ public class PerformanceTests
 
     [Fact]
     [Trait("Category", "Performance")]
-    public void P03_Tra_cuu_o_tai_gap_doi_20_yeu_cau_moi_giay_chi_ghi_nhan()
+    public void P03_Tra_cuu_20_yeu_cau_moi_giay_xen_ke_giu_cho_van_on_dinh_va_khong_trung_lich()
     {
         AssertApp();
-        var client = NewClient(new CookieContainer());
-        var date = TomorrowVn();
-
-        var scenario = Scenario.Create("P03_tra_cuu_tai_gap_doi", async ctx =>
+        var date = OpenDateVn(neededSlots: 90);
+        var sessions = RegisterPatients(70);
+        var hold = Scenario.Create("P03_giu_cho", async ctx =>
         {
-            var r = await client.GetAsync($"/Catalog/Slots?doctorId={(ctx.InvocationNumber % DoctorCount) + 1}&date={date}");
-            return r.IsSuccessStatusCode ? Response.Ok() : Response.Fail();
+            if (!sessions.TryDequeue(out var c)) return Response.Fail();
+            return await HoldFreeSlotAsync(c, ctx.InvocationNumber, date) is not null ? Response.Ok() : Response.Fail();
         })
-        .WithLoadSimulations(Simulation.Inject(rate: 20, interval: TimeSpan.FromSeconds(1), during: TimeSpan.FromSeconds(60)));
+        .WithLoadSimulations(Simulation.Inject(rate: 1, interval: TimeSpan.FromSeconds(1), during: TimeSpan.FromSeconds(60)));
 
-        var (p95, ok, fail) = Summarize(Run(scenario));
-        // Không có ngưỡng đạt/không đạt: chỉ ghi nhận P95 và tỷ lệ lỗi để nhận xét trong báo cáo.
-        Assert.True(ok + fail > 0, "Không có yêu cầu nào được gửi.");
-        Assert.True(p95 >= 0);
+        var stats = Run(LookupScenario("P03_tra_cuu", ratePerSecond: 20), hold);
+        var (lookupP95, lookupOk, lookupFail) = Summarize(stats, "P03_tra_cuu");
+        var (holdP95, holdOk, holdFail) = Summarize(stats, "P03_giu_cho");
+        var duplicates = CountDoubleBookedSlots();
+        _output.WriteLine($"Tra cứu: {lookupOk} đạt, {lookupFail} lỗi, P95 = {lookupP95} ms. Giữ chỗ: {holdOk} đạt, {holdFail} lỗi, P95 = {holdP95} ms. Khung giờ bị trùng lịch: {duplicates}.");
+
+        // P95 ở tải gấp đôi chỉ ghi nhận; điều kiện đạt là hệ thống ổn định (lỗi dưới 1%) và không trùng lịch
+        Assert.True((double)lookupFail / Math.Max(1, lookupOk + lookupFail) < 0.01, $"Tra cứu lỗi {lookupFail}/{lookupOk + lookupFail}.");
+        Assert.True((double)holdFail / Math.Max(1, holdOk + holdFail) < 0.01, $"Giữ chỗ lỗi {holdFail}/{holdOk + holdFail}.");
+        Assert.Equal(0, duplicates);
+    }
+
+    /// <summary>Số khung giờ có từ hai lịch hẹn còn hiệu lực trở lên trong toàn bộ CSDL đo.</summary>
+    private static int CountDoubleBookedSlots()
+    {
+        using var connection = OpenPerfDatabase();
+        using var command = new SqlCommand("""
+            SELECT COUNT(*) FROM (
+                SELECT TimeSlotId FROM Appointments WHERE Status IN ('SLOT_HELD', 'CONFIRMED') GROUP BY TimeSlotId HAVING COUNT(*) > 1) d
+            """, connection) { CommandTimeout = 120 };
+        return (int)command.ExecuteScalar()!;
+    }
+
+    private static SqlConnection OpenPerfDatabase()
+    {
+        var connection = new SqlConnection(Environment.GetEnvironmentVariable("PERF_CONNECTION")
+            ?? "Server=(localdb)\\MSSQLLocalDB;Database=HospitalBookingDb;Trusted_Connection=True;TrustServerCertificate=True");
+        connection.Open();
+        return connection;
     }
 
     /// <summary>
@@ -259,9 +307,7 @@ public class PerformanceTests
 
     private static (int Sent, int Waiting, double AvgSeconds, double MaxSeconds) ReadConfirmationSms(DateTime sinceUtc)
     {
-        using var connection = new SqlConnection(Environment.GetEnvironmentVariable("PERF_CONNECTION")
-            ?? "Server=(localdb)\\MSSQLLocalDB;Database=HospitalBookingDb;Trusted_Connection=True;TrustServerCertificate=True");
-        connection.Open();
+        using var connection = OpenPerfDatabase();
         using var command = new SqlCommand("""
             SELECT COUNT(SentAt), COUNT(*) - COUNT(SentAt),
                    ISNULL(AVG(DATEDIFF(ms, CreatedAt, SentAt) / 1000.0), 0), ISNULL(MAX(DATEDIFF(ms, CreatedAt, SentAt) / 1000.0), 0)

@@ -15,6 +15,9 @@ public class Patient
     public string? InsuranceNo { get; set; }
     public string? HisPatientCode { get; set; }
 
+    /// <summary>False với hồ sơ vừa sinh ra khi đăng ký, cho tới khi người bệnh hoặc nhân viên nhập ngày sinh và giới tính thật.</summary>
+    public bool IsProfileComplete { get; set; } = true;
+
     public AppUser? User { get; set; }
     public ICollection<Appointment> Appointments { get; set; } = new List<Appointment>();
 }

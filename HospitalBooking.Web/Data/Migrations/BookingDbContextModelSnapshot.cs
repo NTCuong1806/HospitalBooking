@@ -375,6 +375,9 @@ namespace HospitalBooking.Web.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<bool>("IsProfileComplete")
+                        .HasColumnType("bit");
+
                     b.Property<string>("NationalIdEncrypted")
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");

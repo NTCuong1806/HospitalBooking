@@ -115,6 +115,8 @@ public class BusinessRulesTests : DbTestBase
         var specName = await WithDbAsync(async db => (await db.Specialties.AsNoTracking().FirstAsync(s => s.Id == f.SpecialtyId)).Name);
         Assert.Equal(2, bySlotDay.BySpecialty.Single(x => x.SpecialtyName == specName).Count);
         Assert.True(bySlotDay.ByStatus.Single(x => x.Status == "CONFIRMED").Count >= 2);
+        var fill = bySlotDay.FillRates.Single(x => x.SpecialtyName == specName);
+        Assert.Equal((2, 2), (fill.TotalSlots, fill.BookedSlots));
         Assert.True(byCreatedDay.Summary.ConfirmedAppointments >= 2);
         Assert.True(byCreatedDay.Summary.TotalAppointments >= byCreatedDay.Summary.ConfirmedAppointments);
     }

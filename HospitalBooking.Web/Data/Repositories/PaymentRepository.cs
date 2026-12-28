@@ -46,6 +46,11 @@ public class PaymentRepository : IPaymentRepository
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync(ct);
 
+    public async Task<bool> TryClaimPendingAsync(int paymentId, string rawCallback, CancellationToken ct = default)
+        => await _db.Payments
+            .Where(p => p.Id == paymentId && p.Status == PaymentStatus.PENDING)
+            .ExecuteUpdateAsync(x => x.SetProperty(p => p.RawCallback, rawCallback), ct) == 1;
+
     public Task AddAsync(Payment payment, CancellationToken ct = default)
     {
         _db.Payments.Add(payment);

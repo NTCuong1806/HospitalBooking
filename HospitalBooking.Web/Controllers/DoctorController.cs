@@ -1,10 +1,12 @@
 using System.Security.Claims;
+using HospitalBooking.Web.Models.Entities;
 using HospitalBooking.Web.Models.Enums;
 using HospitalBooking.Web.Models.Interfaces;
 using HospitalBooking.Web.Models.Services;
 using HospitalBooking.Web.ViewModels.Doctor;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace HospitalBooking.Web.Controllers;
 
@@ -77,32 +79,54 @@ public class DoctorController : Controller
         if (doctor is null) return RedirectToAction(nameof(Schedule));
 
         var today = _clock.VnToday;
-        return View(new DoctorAbsenceVM
-        {
-            DoctorName = $"{doctor.Title} {doctor.FullName}".Trim(),
-            FromDate = today,
-            ToDate = today
-        });
+        return await AbsenceFormAsync(new DoctorAbsenceVM { FromDate = today, ToDate = today }, doctor);
     }
 
+    /// <summary>Lần gửi đầu chỉ xem trước số lịch hẹn bị ảnh hưởng; chỉ khi <paramref name="confirm"/> mới khóa lịch.</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Absence(DoctorAbsenceVM model)
+    public async Task<IActionResult> Absence(DoctorAbsenceVM model, bool confirm = false, bool edit = false)
     {
+        var ct = HttpContext.RequestAborted;
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-        var doctor = await _catalog.GetDoctorByUserIdAsync(userId, HttpContext.RequestAborted);
+        var doctor = await _catalog.GetDoctorByUserIdAsync(userId, ct);
         if (doctor is null) return RedirectToAction(nameof(Schedule));
 
-        if (!ModelState.IsValid)
+        if (model.ByShift && model.WorkScheduleId is null)
+            ModelState.AddModelError(nameof(model.WorkScheduleId), "Vui lòng chọn ca làm việc.");
+        if (edit || !ModelState.IsValid)
+            return await AbsenceFormAsync(model, doctor);
+
+        if (!confirm)
         {
-            model.DoctorName = $"{doctor.Title} {doctor.FullName}".Trim();
-            return View(model);
+            var preview = model.ByShift
+                ? await _hisSync.PreviewDoctorShiftAbsenceAsync(doctor.Id, model.WorkScheduleId!.Value, ct)
+                : await _hisSync.PreviewDoctorAbsenceAsync(doctor.Id, model.FromDate, model.ToDate, ct);
+            if (preview.Succeeded)
+                model.Preview = new AbsencePreviewVM(preview.Data.BlockedSlots, preview.Data.AffectedAppointments);
+            else
+                ModelState.AddModelError(string.Empty, preview.ErrorMessage!);
+            return await AbsenceFormAsync(model, doctor);
         }
 
-        var res = await _hisSync.HandleDoctorAbsenceAsync(
-            doctor.Id, model.FromDate, model.ToDate, model.AutoCancelAndRefund, model.Reason, userId, HttpContext.RequestAborted);
+        var res = model.ByShift
+            ? await _hisSync.HandleDoctorShiftAbsenceAsync(doctor.Id, model.WorkScheduleId!.Value, model.AutoCancelAndRefund, model.Reason, userId, ct)
+            : await _hisSync.HandleDoctorAbsenceAsync(doctor.Id, model.FromDate, model.ToDate, model.AutoCancelAndRefund, model.Reason, userId, ct);
 
         TempData[res.Succeeded ? "Success" : "Error"] = res.Succeeded ? res.SuccessMessage : res.ErrorMessage;
-        return RedirectToAction(nameof(Schedule), new { date = model.FromDate.ToString("yyyy-MM-dd") });
+        var date = model.ByShift
+            ? (await _catalog.GetWorkScheduleByIdAsync(model.WorkScheduleId!.Value, ct: ct))?.WorkDate ?? _clock.VnToday
+            : model.FromDate;
+        return RedirectToAction(nameof(Schedule), new { date = date.ToString("yyyy-MM-dd") });
+    }
+
+    private async Task<IActionResult> AbsenceFormAsync(DoctorAbsenceVM model, Doctor doctor)
+    {
+        model.DoctorName = $"{doctor.Title} {doctor.FullName}".Trim();
+        model.Shifts = (await _catalog.GetUpcomingShiftsAsync(doctor.Id, HttpContext.RequestAborted))
+            .Select(w => new SelectListItem(
+                $"{w.WorkDate:dd/MM/yyyy}, {w.StartTime:HH:mm}–{w.EndTime:HH:mm}, phòng {w.Room?.Code}", w.Id.ToString(), w.Id == model.WorkScheduleId))
+            .ToList();
+        return View(nameof(Absence), model);
     }
 }

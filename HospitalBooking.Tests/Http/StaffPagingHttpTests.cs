@@ -34,12 +34,15 @@ public class StaffPagingHttpTests : IClassFixture<HttpFixture>
         {
             var db = scope.ServiceProvider.GetRequiredService<BookingDbContext>();
             var clock = scope.ServiceProvider.GetRequiredService<IClock>();
-            var f = await TestData.CreateAsync(db, clock, TimeSpan.FromDays(20));
+            // Neo vào 8 giờ sáng (giờ Việt Nam) để ca khám không vắt qua nửa đêm khi chạy test vào buổi tối
+            var nowVn = clock.ToVnTime(clock.UtcNow);
+            var toMorning = nowVn.Date.AddDays(20).AddHours(8) - nowVn;
+            var f = await TestData.CreateAsync(db, clock, toMorning);
             var patient = (await db.Patients.FindAsync(f.PatientId))!;
             phone = patient.Phone = "0888" + Random.Shared.Next(100000, 999999);
             for (int i = 0; i < 12; i++)
             {
-                var slot = await TestData.AddSlotAsync(db, clock, f, TimeSpan.FromDays(20) + TimeSpan.FromMinutes(20 * (i + 1)));
+                var slot = await TestData.AddSlotAsync(db, clock, f, toMorning + TimeSpan.FromMinutes(20 * (i + 1)));
                 await TestData.CreateConfirmedOnSlotAsync(db, clock, slot, f.PatientId, "patient-user");
             }
         }

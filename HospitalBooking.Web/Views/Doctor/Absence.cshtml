@@ -1,2 +1,109 @@
+@using System.Globalization
 @model HospitalBooking.Web.ViewModels.Doctor.DoctorAbsenceVM
-<h2>Báo nghỉ — @Model.DoctorName</h2><form method="post"><div asp-validation-summary="All" class="text-danger"></div><label asp-for="FromDate"></label><input asp-for="FromDate" type="date" class="form-control"/><label asp-for="ToDate"></label><input asp-for="ToDate" type="date" class="form-control"/><label asp-for="Reason"></label><input asp-for="Reason" class="form-control"/><label><input asp-for="AutoCancelAndRefund"/> Tự động hủy và hoàn tiền lịch bị ảnh hưởng</label><br/><button class="btn btn-warning">Xác nhận nghỉ</button></form>
+@{
+    ViewData["Title"] = "Báo nghỉ";
+}
+<h2>Báo nghỉ: @Model.DoctorName</h2>
+
+@if (Model.Preview is { } preview)
+{
+    var shift = Model.Shifts.FirstOrDefault(s => s.Value == Model.WorkScheduleId?.ToString());
+    <div class="card col-md-8">
+        <div class="card-body">
+            <h4 class="card-title">Xem trước</h4>
+            <p>
+                Thời gian nghỉ:
+                <strong>@(Model.ByShift ? $"ca {shift?.Text}" : $"từ {Model.FromDate:dd/MM/yyyy} đến {Model.ToDate:dd/MM/yyyy}")</strong><br />
+                Lý do: <strong>@Model.Reason</strong>
+            </p>
+            <div class="alert @(preview.AffectedAppointments > 0 ? "alert-warning" : "alert-info")">
+                Có <strong id="affected-count">@preview.AffectedAppointments</strong> lịch hẹn bị ảnh hưởng.
+                <strong>@preview.SlotsToBlock</strong> khung giờ sẽ bị khóa.
+            </div>
+            @if (preview.AffectedAppointments > 0)
+            {
+                <p>
+                    @(Model.AutoCancelAndRefund
+                        ? "Các lịch hẹn này sẽ được tự động hủy, hoàn 100% tiền đã thu và gửi SMS cho người bệnh."
+                        : "Các lịch hẹn này sẽ được giữ lại, đánh dấu để nhân viên gọi người bệnh; người bệnh nhận SMS báo trước.")
+                </p>
+            }
+            <form asp-action="Absence" method="post">
+                <input type="hidden" name="ByShift" value="@(Model.ByShift ? "true" : "false")" />
+                <input type="hidden" name="WorkScheduleId" value="@Model.WorkScheduleId" />
+                <input type="hidden" name="FromDate" value="@Model.FromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                <input type="hidden" name="ToDate" value="@Model.ToDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                <input type="hidden" name="Reason" value="@Model.Reason" />
+                <input type="hidden" name="AutoCancelAndRefund" value="@(Model.AutoCancelAndRefund ? "true" : "false")" />
+                <button name="confirm" value="true" class="btn btn-warning">Xác nhận nghỉ</button>
+                <button name="edit" value="true" class="btn btn-secondary">Sửa lại</button>
+            </form>
+        </div>
+    </div>
+}
+else
+{
+    <form asp-action="Absence" method="post" class="col-md-6">
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+        <div class="mb-3">
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="ByShift" id="by-range" value="false" checked="@(!Model.ByShift)" />
+                <label class="form-check-label" for="by-range">Nghỉ theo khoảng ngày</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="ByShift" id="by-shift" value="true" checked="@Model.ByShift" />
+                <label class="form-check-label" for="by-shift">Nghỉ một ca</label>
+            </div>
+        </div>
+
+        <div class="mb-3" id="shift-fields">
+            <label asp-for="WorkScheduleId" class="form-label"></label>
+            <select asp-for="WorkScheduleId" asp-items="Model.Shifts" class="form-select">
+                <option value="">-- Chọn ca --</option>
+            </select>
+            <span asp-validation-for="WorkScheduleId" class="text-danger"></span>
+        </div>
+
+        <div class="row" id="range-fields">
+            <div class="col-md-6 mb-3">
+                <label asp-for="FromDate" class="form-label"></label>
+                <input asp-for="FromDate" type="date" class="form-control" />
+                <span asp-validation-for="FromDate" class="text-danger"></span>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label asp-for="ToDate" class="form-label"></label>
+                <input asp-for="ToDate" type="date" class="form-control" />
+                <span asp-validation-for="ToDate" class="text-danger"></span>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Reason" class="form-label"></label>
+            <input asp-for="Reason" class="form-control" />
+            <span asp-validation-for="Reason" class="text-danger"></span>
+        </div>
+
+        <div class="form-check mb-3">
+            <input asp-for="AutoCancelAndRefund" class="form-check-input" />
+            <label asp-for="AutoCancelAndRefund" class="form-check-label">Tự động hủy và hoàn tiền lịch bị ảnh hưởng</label>
+        </div>
+
+        <button class="btn btn-primary">Xem trước</button>
+        <a asp-action="Schedule" class="btn btn-secondary">Quay lại</a>
+    </form>
+
+    @section Scripts {
+        <script>
+            (function () {
+                const byShift = document.getElementById('by-shift');
+                function sync() {
+                    document.getElementById('shift-fields').hidden = !byShift.checked;
+                    document.getElementById('range-fields').hidden = byShift.checked;
+                }
+                document.querySelectorAll('input[name=ByShift]').forEach(function (r) { r.addEventListener('change', sync); });
+                sync();
+            })();
+        </script>
+    }
+}

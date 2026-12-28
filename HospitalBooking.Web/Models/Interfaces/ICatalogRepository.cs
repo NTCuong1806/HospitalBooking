@@ -29,6 +29,8 @@ public interface ICatalogRepository
     Task<Doctor?> GetDoctorByUserIdAsync(string userId, CancellationToken ct = default);
     Task<bool> HisDoctorCodeExistsAsync(string hisCode, int? excludeId = null, CancellationToken ct = default);
     Task<bool> DoctorHasFutureAppointmentsAsync(int doctorId, DateTime fromUtc, CancellationToken ct = default);
+    /// <summary>Tài khoản vai trò Doctor đang hoạt động và chưa liên kết, cộng với tài khoản hiện tại của bác sĩ <paramref name="doctorId"/>.</summary>
+    Task<IReadOnlyList<AppUser>> GetLinkableDoctorAccountsAsync(int? doctorId, CancellationToken ct = default);
     Task AddDoctorAsync(Doctor doctor, CancellationToken ct = default);
 
     // WorkSchedules & TimeSlots

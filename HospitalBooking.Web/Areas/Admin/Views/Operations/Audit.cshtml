@@ -1,2 +1,36 @@
+@using System.Globalization
 @model HospitalBooking.Web.Models.Common.PagedResult<HospitalBooking.Web.Models.Entities.AuditLog>
-<h2>Nhật ký thao tác</h2><table class="table"><tr><th>UTC</th><th>Người dùng</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr>@foreach(var x in Model.Items){<tr><td>@x.At</td><td>@x.UserId</td><td>@x.Action</td><td>@x.EntityType @x.EntityId</td><td>@x.Detail</td></tr>}</table><a asp-route-page="@(Math.Max(1,Model.Page-1))">Trước</a> <a asp-route-page="@(Model.Page+1)">Sau</a>
+@{
+    ViewData["Title"] = "Nhật ký thao tác";
+    var fromDate = ((DateOnly?)ViewBag.FromDate)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var toDate = ((DateOnly?)ViewBag.ToDate)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var filter = new Dictionary<string, string?>
+    {
+        ["user"] = ViewBag.User,
+        ["actionName"] = ViewBag.ActionName,
+        ["entityType"] = ViewBag.EntityType,
+        ["fromDate"] = fromDate,
+        ["toDate"] = toDate
+    };
+}
+<h2>Nhật ký thao tác</h2>
+<form method="get" class="row g-2 mb-3 align-items-end">
+    <div class="col-md-2"><label class="form-label" for="user">Người dùng</label><input id="user" name="user" value="@ViewBag.User" class="form-control" placeholder="Email hoặc mã" /></div>
+    <div class="col-md-2"><label class="form-label" for="actionName">Hành động</label><input id="actionName" name="actionName" value="@ViewBag.ActionName" class="form-control" placeholder="VD: APPT_CANCELLED" /></div>
+    <div class="col-md-2"><label class="form-label" for="entityType">Đối tượng</label><input id="entityType" name="entityType" value="@ViewBag.EntityType" class="form-control" placeholder="VD: Appointment" /></div>
+    <div class="col-md-2"><label class="form-label" for="fromDate">Từ ngày</label><input id="fromDate" name="fromDate" type="date" value="@fromDate" class="form-control" /></div>
+    <div class="col-md-2"><label class="form-label" for="toDate">Đến ngày</label><input id="toDate" name="toDate" type="date" value="@toDate" class="form-control" /></div>
+    <div class="col-auto"><button class="btn btn-outline-primary">Lọc</button> <a asp-action="Audit" class="btn btn-outline-secondary">Xóa lọc</a></div>
+</form>
+<table class="table">
+    <tr><th>UTC</th><th>Người dùng</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr>
+    @if (Model.Items.Count == 0)
+    {
+        <tr><td colspan="5" class="text-center text-muted">Không có nhật ký phù hợp.</td></tr>
+    }
+    @foreach (var x in Model.Items)
+    {
+        <tr><td>@x.At</td><td>@x.UserId</td><td>@x.Action</td><td>@x.EntityType @x.EntityId</td><td>@x.Detail</td></tr>
+    }
+</table>
+<partial name="_Pager" model="@((Model.Page, Model.TotalPages, Model.TotalCount, filter))" />

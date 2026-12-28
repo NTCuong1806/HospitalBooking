@@ -213,11 +213,26 @@ public class CatalogService
     public Task<Doctor?> GetDoctorByUserIdAsync(string userId, CancellationToken ct = default)
         => _repo.GetDoctorByUserIdAsync(userId, ct);
 
-    public async Task<ServiceResult<Doctor>> CreateDoctorAsync(int specialtyId, string fullName, string? title, string? phone, string? email, string? hisCode, bool isActive, string? actorUserId, CancellationToken ct = default)
+    private const string AccountNotLinkableMessage = "Tài khoản đăng nhập không hợp lệ: phải có vai trò Doctor, đang hoạt động và chưa liên kết với bác sĩ khác.";
+
+    /// <summary>Các tài khoản có thể chọn khi liên kết với bác sĩ (gồm tài khoản đang liên kết với chính bác sĩ đó).</summary>
+    public Task<IReadOnlyList<AppUser>> GetLinkableDoctorAccountsAsync(int? doctorId, CancellationToken ct = default)
+        => _repo.GetLinkableDoctorAccountsAsync(doctorId, ct);
+
+    private static string? NormalizeAccountId(string? userId) => string.IsNullOrWhiteSpace(userId) ? null : userId.Trim();
+
+    private async Task<bool> IsLinkableAccountAsync(string userId, int? doctorId, CancellationToken ct)
+        => (await _repo.GetLinkableDoctorAccountsAsync(doctorId, ct)).Any(u => u.Id == userId);
+
+    public async Task<ServiceResult<Doctor>> CreateDoctorAsync(int specialtyId, string fullName, string? title, string? phone, string? email, string? hisCode, bool isActive, string? userId, string? actorUserId, CancellationToken ct = default)
     {
         var cleanHis = string.IsNullOrWhiteSpace(hisCode) ? null : hisCode.Trim().ToUpperInvariant();
         if (cleanHis is not null && await _repo.HisDoctorCodeExistsAsync(cleanHis, null, ct))
             return ServiceResult<Doctor>.Fail($"Mã HIS bác sĩ \"{cleanHis}\" đã tồn tại.");
+
+        var account = NormalizeAccountId(userId);
+        if (account is not null && !await IsLinkableAccountAsync(account, null, ct))
+            return ServiceResult<Doctor>.Fail(AccountNotLinkableMessage);
 
         var entity = new Doctor
         {
@@ -227,6 +242,7 @@ public class CatalogService
             Phone = phone?.Trim(),
             Email = email?.Trim(),
             HisDoctorCode = cleanHis,
+            UserId = account,
             IsActive = isActive
         };
 
@@ -240,7 +256,7 @@ public class CatalogService
         return ServiceResult<Doctor>.Ok(entity, "Đã thêm bác sĩ mới.");
     }
 
-    public async Task<ServiceResult> UpdateDoctorAsync(int id, int specialtyId, string fullName, string? title, string? phone, string? email, string? hisCode, bool isActive, string? actorUserId, CancellationToken ct = default)
+    public async Task<ServiceResult> UpdateDoctorAsync(int id, int specialtyId, string fullName, string? title, string? phone, string? email, string? hisCode, bool isActive, string? userId, string? actorUserId, CancellationToken ct = default)
     {
         var entity = await _repo.GetDoctorByIdAsync(id, ct);
         if (entity is null)
@@ -253,6 +269,13 @@ public class CatalogService
         if (!isActive && entity.IsActive && await _repo.DoctorHasFutureAppointmentsAsync(id, _clock.UtcNow, ct))
             return ServiceResult.Fail("Không thể ngừng hoạt động bác sĩ vì vẫn còn lịch hẹn tương lai.");
 
+        var account = NormalizeAccountId(userId);
+        if (account is not null && account != entity.UserId && !await IsLinkableAccountAsync(account, id, ct))
+            return ServiceResult.Fail(AccountNotLinkableMessage);
+        if (account != entity.UserId)
+            await _audit.LogAsync(actorUserId, "DOCTOR_ACCOUNT_LINKED", nameof(Doctor), id.ToString(), $"UserId={account ?? "(gỡ)"}", ct);
+
+        entity.UserId = account;
         entity.SpecialtyId = specialtyId;
         entity.FullName = fullName.Trim();
         entity.Title = title?.Trim();
@@ -287,6 +310,17 @@ public class CatalogService
 
     public Task<PagedResult<WorkSchedule>> GetWorkSchedulesPagedAsync(int? doctorId, int? roomId, DateOnly? fromDate, DateOnly? toDate, int page = 1, int pageSize = 10, CancellationToken ct = default)
         => _repo.GetWorkSchedulesPagedAsync(doctorId, roomId, fromDate, toDate, Math.Max(1, page), pageSize, ct);
+
+    /// <summary>Các ca đang hiệu lực và chưa kết thúc của một bác sĩ trong 60 ngày tới, gần nhất trước.</summary>
+    public async Task<IReadOnlyList<WorkSchedule>> GetUpcomingShiftsAsync(int doctorId, CancellationToken ct = default)
+    {
+        var today = _clock.VnToday;
+        var paged = await _repo.GetWorkSchedulesPagedAsync(doctorId, null, today, today.AddDays(60), 1, 500, ct);
+        return paged.Items
+            .Where(w => w.Status == WorkScheduleStatus.ACTIVE && _clock.FromVnTime(w.WorkDate.ToDateTime(w.EndTime)) > _clock.UtcNow)
+            .OrderBy(w => w.WorkDate).ThenBy(w => w.StartTime)
+            .ToList();
+    }
 
     public Task<WorkSchedule?> GetWorkScheduleByIdAsync(int id, bool includeSlots = false, CancellationToken ct = default)
         => _repo.GetWorkScheduleByIdAsync(id, includeSlots, ct);

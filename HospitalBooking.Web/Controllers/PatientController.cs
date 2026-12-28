@@ -24,15 +24,15 @@ public class PatientController : Controller
         var patient = await _patients.GetByUserIdAsync(userId, HttpContext.RequestAborted);
         if (patient is null)
         {
-            await _patients.CreateInitialProfileAsync(userId, User.Identity?.Name ?? "Người bệnh", "0900000000", User.Identity?.Name ?? "", HttpContext.RequestAborted);
+            await _patients.CreateInitialProfileAsync(userId, User.Identity?.Name ?? "Người bệnh", "", User.Identity?.Name ?? "", HttpContext.RequestAborted);
             patient = await _patients.GetByUserIdAsync(userId, HttpContext.RequestAborted);
         }
 
         var vm = new PatientProfileVM
         {
             FullName = patient!.FullName,
-            DateOfBirth = patient.DateOfBirth,
-            Gender = patient.Gender,
+            DateOfBirth = patient.IsProfileComplete ? patient.DateOfBirth : null,
+            Gender = patient.IsProfileComplete ? patient.Gender : null,
             Phone = patient.Phone,
             Email = patient.Email,
             MaskedNationalId = _patients.GetMaskedNationalId(patient),
@@ -57,8 +57,9 @@ public class PatientController : Controller
             return View(model);
         }
 
+        var firstCompletion = !patient.IsProfileComplete;
         var res = await _patients.UpdateProfileAsync(
-            patient.Id, model.FullName, model.DateOfBirth, model.Gender,
+            patient.Id, model.FullName, model.DateOfBirth!.Value, model.Gender!.Value,
             model.Phone, model.Email, model.NationalId, model.InsuranceNo,
             userId, HttpContext.RequestAborted);
 
@@ -68,6 +69,12 @@ public class PatientController : Controller
             model.MaskedNationalId = _patients.GetMaskedNationalId(patient);
             model.HisPatientCode = patient.HisPatientCode;
             return View(model);
+        }
+
+        if (firstCompletion)
+        {
+            TempData["Success"] = "Hồ sơ đã hoàn thiện. Bạn có thể chọn chuyên khoa để đặt lịch.";
+            return RedirectToAction("Specialties", "Catalog");
         }
 
         TempData["Success"] = res.SuccessMessage;

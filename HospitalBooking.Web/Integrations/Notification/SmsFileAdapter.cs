@@ -1,3 +1,4 @@
+using HospitalBooking.Web.Infrastructure;
 using HospitalBooking.Web.Infrastructure.Options;
 using HospitalBooking.Web.Models.Enums;
 using HospitalBooking.Web.Models.Interfaces;
@@ -10,16 +11,19 @@ public class SmsFileAdapter : INotificationSender
 {
     private readonly IOptionsMonitor<SmsOptions> _options;
     private readonly IClock _clock;
+    private readonly SimulationSettings _simulation;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
 
-    public SmsFileAdapter(IOptionsMonitor<SmsOptions> options, IClock clock)
+    public SmsFileAdapter(IOptionsMonitor<SmsOptions> options, IClock clock, SimulationSettings simulation)
     {
         _options = options;
         _clock = clock;
+        _simulation = simulation;
     }
 
     public async Task<bool> SendAsync(OutboxType type, string payload, CancellationToken ct = default)
     {
+        await SmsFailureSimulator.ThrowIfFailingAsync(_simulation.SmsMode ?? _options.CurrentValue.SimulatorFailureMode, ct);
         var path = Path.GetFullPath(_options.CurrentValue.FilePath);
         await _writeLock.WaitAsync(ct);
         try

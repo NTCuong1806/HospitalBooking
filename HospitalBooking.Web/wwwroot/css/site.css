@@ -20,3 +20,16 @@ html {
 body {
   margin-bottom: 60px;
 }
+
+/* Điện thoại: bảng rộng cuộn ngang trong khung của nó, trang không bị tràn */
+@media (max-width: 767.98px) {
+  main .table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+/* nhiều trang thì thanh số trang tự xuống dòng */
+.pagination {
+  flex-wrap: wrap;
+}

@@ -48,6 +48,15 @@
         </div>
     </div>
 
+    <div class="mb-3">
+        <label asp-for="UserId" class="form-label"></label>
+        <select asp-for="UserId" asp-items="Model.Accounts" class="form-select">
+            <option value="">-- Chưa liên kết --</option>
+        </select>
+        <div class="form-text">Chỉ hiện tài khoản vai trò Doctor chưa liên kết với bác sĩ khác. Bác sĩ dùng tài khoản này để xem lịch khám và báo nghỉ.</div>
+        <span asp-validation-for="UserId" class="text-danger"></span>
+    </div>
+
     <div class="mb-3 form-check">
         <input asp-for="IsActive" class="form-check-input" />
         <label asp-for="IsActive" class="form-check-label"></label>

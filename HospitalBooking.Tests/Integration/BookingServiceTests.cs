@@ -186,6 +186,8 @@ public class BookingServiceTests : DbTestBase
         var shared = await SameSpecialtySlotAsync(f, TimeSpan.FromHours(72), SlotQuota.SHARED);
         var sharedRes = await WithBookingAsync(b => b.RescheduleAsync(code, shared, "u"));
         var sameSlot = await WithBookingAsync(b => b.RescheduleAsync(code, f.SlotId, "u"));
+        var otherSpecialty = await SecondFixtureAsync(TimeSpan.FromHours(72));
+        var otherRes = await WithBookingAsync(b => b.RescheduleAsync(code, otherSpecialty.SlotId, "u"));
 
         Assert.False(missing.Succeeded);
         Assert.Contains("khung giờ mới", missing.ErrorMessage);
@@ -195,6 +197,8 @@ public class BookingServiceTests : DbTestBase
         Assert.Contains("tại quầy", sharedRes.ErrorMessage);
         Assert.False(sameSlot.Succeeded);
         Assert.Contains("khung giờ khác", sameSlot.ErrorMessage);
+        Assert.False(otherRes.Succeeded);
+        Assert.Contains("cùng chuyên khoa", otherRes.ErrorMessage);
     }
 
     [Fact]

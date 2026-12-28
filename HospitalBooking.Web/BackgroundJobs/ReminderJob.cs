@@ -27,32 +27,9 @@ public class ReminderJob : BackgroundService
         {
             try
             {
-                await using var scope = _scopeFactory.CreateAsyncScope();
-                var sp = scope.ServiceProvider;
-                var appointments = sp.GetRequiredService<IAppointmentRepository>();
-                var notifications = sp.GetRequiredService<NotificationService>();
-                var uow = sp.GetRequiredService<IUnitOfWork>();
-                var clock = sp.GetRequiredService<IClock>();
-
-                var now = clock.UtcNow;
-                var windowEnd = now.AddHours(_bookingOptions.CurrentValue.ReminderHoursBefore);
-                var list = await appointments.GetUpcomingConfirmedForReminderAsync(now, windowEnd, stoppingToken);
-
-                foreach (var appt in list)
-                {
-                    await notifications.EnqueueReminderAsync(
-                        appt,
-                        appt.Patient!.Phone,
-                        appt.TimeSlot!.StartAt,
-                        $"{appt.TimeSlot.Doctor?.Title} {appt.TimeSlot.Doctor?.FullName}".Trim(),
-                        stoppingToken);
-                }
-
-                if (list.Count > 0)
-                {
-                    await uow.SaveChangesAsync(stoppingToken);
-                    _logger.LogInformation("ReminderJob enqueued {Count} reminders.", list.Count);
-                }
+                var count = await EnqueueDueRemindersAsync(stoppingToken);
+                if (count > 0)
+                    _logger.LogInformation("ReminderJob enqueued {Count} reminders.", count);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
@@ -61,5 +38,30 @@ public class ReminderJob : BackgroundService
 
             await Task.Delay(TimeSpan.FromMinutes(15), stoppingToken);
         }
+    }
+
+    /// <summary>Một lượt quét: đưa tin nhắc vào Outbox cho các lịch đã xác nhận sắp đến giờ và chưa được nhắc.</summary>
+    public async Task<int> EnqueueDueRemindersAsync(CancellationToken ct = default)
+    {
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var appointments = sp.GetRequiredService<IAppointmentRepository>();
+        var notifications = sp.GetRequiredService<NotificationService>();
+        var uow = sp.GetRequiredService<IUnitOfWork>();
+        var now = sp.GetRequiredService<IClock>().UtcNow;
+
+        var list = await appointments.GetUpcomingConfirmedForReminderAsync(now, now.AddHours(_bookingOptions.CurrentValue.ReminderHoursBefore), ct);
+        foreach (var appt in list)
+        {
+            await notifications.EnqueueReminderAsync(
+                appt,
+                appt.Patient!.Phone,
+                appt.TimeSlot!.StartAt,
+                $"{appt.TimeSlot.Doctor?.Title} {appt.TimeSlot.Doctor?.FullName}".Trim(),
+                ct);
+        }
+
+        await uow.SaveChangesAsync(ct);
+        return list.Count;
     }
 }

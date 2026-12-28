@@ -97,7 +97,7 @@ public class PaymentService
     public async Task<(int HttpStatus, string Message)> ProcessVerifiedOutcomeAsync(
         PaymentCallbackPayload payload, string rawBody, CancellationToken ct = default)
     {
-        var payment = await _payments.GetByOrderCodeAsync(payload.OrderCode, includeAppointment: true, ct);
+        var payment = await _payments.GetByOrderCodeAsync(payload.OrderCode, includeAppointment: false, ct);
         if (payment is null)
             return (404, "Không tìm thấy giao dịch.");
 
@@ -119,10 +119,16 @@ public class PaymentService
             return (200, "Giao dịch đã được xử lý.");
 
         var now = _clock.UtcNow;
+        await using var tx = await _uow.BeginTransactionAsync(ct);
+
+        // Callback gửi lại hoặc tác vụ đối soát có thể đến cùng lúc: chỉ lượt giành được giao dịch mới xử lý tiếp
+        if (!await _payments.TryClaimPendingAsync(payment.Id, rawBody, ct))
+            return (200, "Giao dịch đã được xử lý.");
+
+        // Đọc lịch hẹn sau khi đã giành được giao dịch để có trạng thái mới nhất
+        await _payments.GetByOrderCodeAsync(payload.OrderCode, includeAppointment: true, ct);
         var appt = payment.Appointment!;
         var slot = appt.TimeSlot!;
-
-        await using var tx = await _uow.BeginTransactionAsync(ct);
 
         payment.RawCallback = rawBody;
         payment.ProviderTxnId = string.IsNullOrWhiteSpace(payload.ProviderTxnId) ? null : payload.ProviderTxnId.Trim();
@@ -206,6 +212,8 @@ public class PaymentService
                     NextAttemptAt = now,
                     CreatedAt = now
                 }, ct);
+
+                await _notifications.EnqueueLatePaymentAsync(appt, appt.Patient!.Phone, refund.Amount, ct);
 
                 await _audit.LogAsync(appt.CreatedByUserId, "LATE_PAYMENT_REFUND_CREATED", nameof(Refund), refund.Id.ToString(), $"Order={payment.OrderCode}", ct);
             }

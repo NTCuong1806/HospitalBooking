@@ -96,7 +96,7 @@ public class CatalogRepository : ICatalogRepository
     // Doctors
     public async Task<PagedResult<Doctor>> GetDoctorsPagedAsync(string? search, int? specialtyId, bool? isActive, int page, int pageSize, CancellationToken ct = default)
     {
-        var query = _db.Doctors.AsNoTracking().Include(d => d.Specialty).AsQueryable();
+        var query = _db.Doctors.AsNoTracking().Include(d => d.Specialty).Include(d => d.User).AsQueryable();
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -138,6 +138,15 @@ public class CatalogRepository : ICatalogRepository
             a.TimeSlot!.DoctorId == doctorId &&
             a.TimeSlot.StartAt >= fromUtc &&
             (a.Status == AppointmentStatus.SLOT_HELD || a.Status == AppointmentStatus.CONFIRMED), ct);
+
+    public async Task<IReadOnlyList<AppUser>> GetLinkableDoctorAccountsAsync(int? doctorId, CancellationToken ct = default)
+        => await _db.Users.AsNoTracking()
+            .Where(u => _db.Doctors.Any(d => d.Id == doctorId && d.UserId == u.Id) // tài khoản đang liên kết luôn có mặt, để lưu biểu mẫu không vô tình gỡ
+                || (u.IsActive
+                    && _db.UserRoles.Any(ur => ur.UserId == u.Id && _db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "Doctor"))
+                    && !_db.Doctors.Any(d => d.UserId == u.Id)))
+            .OrderBy(u => u.Email)
+            .ToListAsync(ct);
 
     public Task AddDoctorAsync(Doctor doctor, CancellationToken ct = default)
     {
